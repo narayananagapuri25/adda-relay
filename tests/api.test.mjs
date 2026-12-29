@@ -27,6 +27,23 @@ const job = (extra = {}) => ({
   work: 'paint', people: 3, pay: 900, when: 'today', ...HYD, phone: '9876543210', lang: 'te', consent: true, ...extra,
 });
 
+const claim = (extra = {}) => ({
+  worker: crypto.randomUUID(), agreed: true, share: true, name: 'లక్ష్మి', phone: '8000000001', ...extra,
+});
+
+test('a post with a pre-saved management key survives a lost response without posting twice', async () => {
+  const { call } = setup();
+  const keys = { id: crypto.randomUUID(), token: crypto.randomUUID() };
+  const post = (extra = {}) => call('POST', '/api/jobs', job({ ...keys, ...extra }));
+  assert.equal((await post({ token: undefined })).status, 400);
+  assert.equal((await post({ token: keys.id })).status, 400);
+  assert.deepEqual((await post()).body, keys);
+  for (let retry = 0; retry < 5; retry++) assert.deepEqual((await post()).body, keys);
+  assert.notEqual((await post({ token: crypto.randomUUID() })).status, 201);
+  assert.equal((await call('GET', '/api/jobs?lat=17.49&lon=78.42')).body.jobs.length, 1);
+  assert.equal((await call('POST', '/api/mine', { items: [keys] })).body.jobs[0].id, keys.id);
+});
+
 test('employer posts and a nearby worker sees the job without the phone number', async () => {
   const { call } = setup();
   const posted = await call('POST', '/api/jobs', job({ lat: 17.48491, lon: 78.41384 }));
@@ -91,17 +108,84 @@ test('calling reveals the number and counts calls until the employer closes the 
   assert.deepEqual([gone.status, gone.body], [410, { error: 'gone' }]);
   assert.deepEqual((await call('GET', `/api/jobs?lat=${HYD.lat}&lon=${HYD.lon}`)).body.jobs, []);
   const mine = await call('POST', '/api/mine', { items: [posted, { id: 'missing1', token: 'x' }] });
-  assert.deepEqual(mine.body.jobs, [{ id: posted.id, work: 'paint', people: 3, accepted: 0, pay: 900, calls: 1, status: 'filled', when: 'today' }]);
+  assert.deepEqual(mine.body.jobs, [{ id: posted.id, work: 'paint', people: 3, accepted: 0, pay: 900, calls: 1, status: 'filled', when: 'today', contacts: [] }]);
+});
+
+test('accepting requires a name, mobile, agreement and explicit sharing consent before any place is saved', async () => {
+  const { call, env } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job());
+  const accept = (extra) => call('POST', `/api/jobs/${post.id}/accept`, claim(extra));
+  for (const [extra, error] of [
+    [{ share: undefined }, 'consent'], [{ share: 'true' }, 'consent'], [{ agreed: false }, 'consent'],
+    [{ name: null }, 'badname'], [{ name: '   ' }, 'badname'], [{ name: '<b>Me</b>' }, 'badname'],
+    [{ name: 'x'.repeat(61) }, 'badname'], [{ phone: undefined }, 'badphone'], [{ phone: '9000abc000001' }, 'badphone'],
+    [{ phone: '9999999999' }, 'badphone'], [{ worker: 'short' }, 'bad'],
+  ]) {
+    const rejected = await accept(extra);
+    assert.deepEqual([rejected.status, rejected.body.error], [400, error]);
+  }
+  assert.equal((await accept({ phone: job().phone })).status, 409);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM acceptance_contacts').first()).n, 0);
+  assert.equal((await call('GET', '/api/jobs?lat=17.49&lon=78.42')).body.jobs[0].people, 3);
+});
+
+test('only the correct post key gets contacts; receipt recovery, retries and expiry respect that boundary', async () => {
+  const { call, env } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job());
+  const { body: other } = await call('POST', '/api/jobs', job({ phone: '9000000002' }));
+  const path = `/api/jobs/${post.id}`;
+  const mine = (items, options) => call('POST', '/api/mine', { items }, options);
+  const data = claim({ name: '  रानी   देवी ', phone: '+91 80000-00001' });
+  const { worker } = data;
+  assert.deepEqual((await mine([post])).body.jobs[0].contacts, []);
+  assert.equal((await call('POST', `${path}/accept`, data)).status, 200);
+  assert.equal((await call('POST', `${path}/accept`, claim({ worker, name: 'Different', phone: '8000000002' }))).status, 200);
+  assert.equal((await call('POST', `${path}/accept`, claim())).status, 409, 'same normalized mobile, new key');
+  const owner = await mine([post]);
+  assert.equal(owner.headers.get('cache-control'), 'no-store');
+  assert.equal(owner.body.jobs[0].accepted, 1);
+  assert.deepEqual(owner.body.jobs[0].contacts, [{ name: 'रानी देवी', phone: '8000000001' }]);
+  assert.deepEqual((await mine([{ id: post.id, token: other.token }, { id: post.id, token: worker }])).body.jobs, []);
+  assert.deepEqual((await mine([other])).body.jobs[0].contacts, []);
+  const near = await call('GET', '/api/jobs?lat=17.49&lon=78.42');
+  assert.doesNotMatch(JSON.stringify(near.body), /रानी|8000000001|contacts|phone|worker/);
+  assert.deepEqual((await call('POST', `${path}/call`)).body, { phone: job().phone });
+  assert.equal((await call('POST', `${path}/receipt`, { worker: crypto.randomUUID() })).status, 404);
+  await call('POST', `${path}/close`, { token: post.token });
+  const receipt = await call('POST', `${path}/receipt`, { worker });
+  assert.equal(receipt.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(receipt.body, { day: istDay(NOW), work: 'paint', pay: 900, lat: 17.485, lon: 78.414 });
+  assert.deepEqual((await mine([post])).body.jobs[0].contacts, owner.body.jobs[0].contacts);
+  const tomorrow = { now: NOW + 86400000 };
+  assert.deepEqual((await mine([post], tomorrow)).body.jobs, []);
+  assert.equal((await call('POST', `${path}/receipt`, { worker }, tomorrow)).status, 404);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM acceptance_contacts').first()).n, 0);
+});
+
+test('upgrading the existing reservation schema keeps old places without inventing consent', async () => {
+  const { call, env } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job({ people: 2 }));
+  const first = claim();
+  const path = `/api/jobs/${post.id}/accept`;
+  await call('POST', path, first);
+  // Simulate the previous release: reservations exist but there is no contact table.
+  env.DB.db.exec('DROP TABLE acceptance_contacts');
+  env.DB = Object.create(env.DB);
+  assert.equal((await call('POST', path, first)).status, 200);
+  assert.equal((await call('POST', path, claim({ name: "A. O'Neil", phone: '8000000002' }))).status, 200);
+  const [saved] = (await call('POST', '/api/mine', { items: [post] })).body.jobs;
+  assert.equal(saved.accepted, 2);
+  assert.deepEqual(saved.contacts, [{ name: "A. O'Neil", phone: '8000000002' }]);
 });
 
 test('only one worker can take the last place, and a retry never takes another', async () => {
   const { call, env } = setup();
   const { body: post } = await call('POST', '/api/jobs', job({ people: 2 }));
   const path = `/api/jobs/${post.id}`;
-  const accept = (worker, options) => call('POST', `${path}/accept`, { worker, agreed: true }, options);
+  const accept = (data, options) => call('POST', `${path}/accept`, data, options);
   const near = async () => (await call('GET', '/api/jobs?lat=17.49&lon=78.42')).body.jobs;
   const mine = async () => (await call('POST', '/api/mine', { items: [post] })).body.jobs[0];
-  const first = crypto.randomUUID();
+  const first = claim();
   const receipt = await accept(first);
   assert.equal(receipt.status, 200);
   assert.deepEqual(receipt.body, { ok: true, day: '2026-06-10' });
@@ -110,21 +194,23 @@ test('only one worker can take the last place, and a retry never takes another',
   assert.equal((await mine()).accepted, 1);
   assert.equal((await call('POST', `${path}/call`)).status, 200);
 
-  const rivals = [crypto.randomUUID(), crypto.randomUUID()];
-  const results = await Promise.all(rivals.map(worker => accept(worker)));
+  const rivals = [claim({ phone: '8000000002' }), claim({ phone: '8000000003' })];
+  const results = await Promise.all(rivals.map(data => accept(data)));
   assert.deepEqual(results.map(r => r.status).sort(), [200, 410]);
-  assert.equal((await accept(rivals[results.findIndex(r => r.status === 200)])).status, 200);
+  const winner = rivals[results.findIndex(r => r.status === 200)];
+  assert.equal((await accept(winner)).status, 200);
   assert.deepEqual(await near(), []);
   assert.equal((await call('POST', `${path}/call`)).status, 410);
   const filled = await mine();
   assert.deepEqual([filled.people, filled.accepted, filled.status], [2, 2, 'filled']);
+  assert.deepEqual(filled.contacts.map(c => c.phone).sort(), [first.phone, winner.phone]);
   assert.equal((await env.DB.prepare('SELECT phone FROM jobs WHERE id = ?').bind(post.id).first()).phone, '');
 });
 
 test('one-person work disappears on acceptance; closed, removed and expired jobs reject late workers', async () => {
   const { call, env } = setup();
   const post = async () => (await call('POST', '/api/jobs', job({ people: 1 }))).body;
-  const accept = (p, options) => call('POST', `/api/jobs/${p.id}/accept`, { worker: crypto.randomUUID(), agreed: true }, options);
+  const accept = (p, options) => call('POST', `/api/jobs/${p.id}/accept`, claim(), options);
   const solo = await post();
   assert.equal((await call('POST', `/api/jobs/${solo.id}/accept`, { worker: crypto.randomUUID() })).status, 400);
   assert.equal((await call('POST', `/api/jobs/${solo.id}/accept`, { agreed: true })).status, 400);
@@ -144,9 +230,10 @@ test('one-person work disappears on acceptance; closed, removed and expired jobs
   assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM acceptances').first()).n, 0);
 });
 
-test('three different reporters hide a job; repeat reports from one visitor count once', async () => {
-  const { call } = setup();
+test('three different reporters hide a job and erase its contacts; repeat reports from one visitor count once', async () => {
+  const { call, env } = setup();
   const { body: posted } = await call('POST', '/api/jobs', job());
+  assert.equal((await call('POST', `/api/jobs/${posted.id}/accept`, claim())).status, 200);
   for (const ip of ['1.1.1.1', '1.1.1.1', '2.2.2.2']) {
     assert.equal((await call('POST', `/api/jobs/${posted.id}/report`, undefined, { ip })).status, 200);
   }
@@ -154,6 +241,8 @@ test('three different reporters hide a job; repeat reports from one visitor coun
   await call('POST', `/api/jobs/${posted.id}/report`, undefined, { ip: '3.3.3.3' });
   assert.equal((await call('GET', `/api/jobs?lat=${HYD.lat}&lon=${HYD.lon}`)).body.jobs.length, 0);
   assert.equal((await call('POST', `/api/jobs/${posted.id}/call`)).status, 410);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM acceptance_contacts').first()).n, 0);
+  assert.equal((await env.DB.prepare('SELECT phone FROM jobs').first()).phone, '');
   assert.equal((await call('POST', '/api/jobs/nosuchjob/report')).status, 404);
 });
 

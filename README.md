@@ -5,24 +5,32 @@ morning labour point (an *adda* or *naka*) with people who need workers for a da
 It is built for people who cannot read: every screen has pictures and a spoken
 prompt in **Telugu, Hindi and English**, and every choice is one big button.
 
-* No sign-up, no app store, no fees, no ads, no commission.
+* One local profile, no OTP, no app store, no fees, no ads, no commission.
 * Works in any phone browser and on a computer. Can be added to the home screen.
 * Free for everyone to use, copy and run (MIT licence).
 
 ## How it works
 
-**Employer (needs workers)** — pick the work picture → how many people → daily pay per
-person → today or tomorrow → tap the pin at the work place → type a phone number →
-check and send. Pick a suggested rate or tap the pencil **Enter amount** to enter
+**First use** — enter your name and Indian mobile number and tap **Save**. This
+saves a profile on this browser or installation, not a server account. Setup
+does not ask for GPS or send your details anywhere. Use either action at any
+time; there is no worker or employer registration. Tap **Edit details** to
+correct a name or number. This does not switch users or change previous jobs.
+
+**Post work** — pick the work picture → how many people → daily pay per
+person → today or tomorrow → tap the pin at the work place → check the saved
+mobile and other details → send. Pick a suggested rate or tap the pencil **Enter amount** to enter
 ₹1–₹99,999 in whole rupees. On the review screen, **Edit pay** changes the rate and
 recalculates the total before sending. **My posted work** shows how many workers have
-accepted. Tap **Refresh** for an update, or **Enough people** to close early.
+accepted. Tap a shared name to call that person, **Refresh** for an update,
+or **Enough people** to close early.
 
-**Worker (wants work)** — pick the work picture (or all work) → tap the pin. The app
+**Find work** — pick the work picture (or all work) → tap the pin. The app
 shows work within 10 km, nearest first, today before tomorrow. Each card can be read
 aloud. **Call** contacts the employer but does not reserve work. Agree on pay, hours
-and the location first. Tap **Accept work** and then **Yes, I'll come** to take one
-place. **My accepted work** on this browser keeps the work, pay, day and map.
+and the location first. Tap **Accept work**, check the name and mobile shown and tap
+**Share & accept** to send them to this employer and take one place. **My accepted
+work** on this browser keeps the work, pay, day and map.
 
 **Pay** — the employer pays the worker directly. After receiving the wage, the
 worker taps **I got paid** on that job. Tap **Undo** to correct a mistake. This
@@ -33,18 +41,23 @@ For a two-person job, the first acceptance leaves one place for other workers.
 The last acceptance closes the job and clears the employer's number in the same
 D1 transaction. New searches exclude it immediately. Open job cards refresh every
 15 seconds while visible and when the worker returns. A stale card cannot book a
-filled job. Each browser saves a random key per job to make retries safe. This
-does not verify a person's identity across devices or confirm that a call connected.
+filled job. The posting device saves a private management key before publishing.
+Workers save a different random key per job before accepting. If the response is
+lost, a receipt lookup can recover the job without sharing contact details again.
+The same number cannot take two places on the same job or accept its own post.
+Numbers are self-declared: the app cannot prove identity or that a call connected.
 
 Work types: painting, cleaning, moving things, building helper.
 
 ## Installing and returning
 
 Open the site and choose **Install app** or **Add to Home Screen** in your browser.
-On each fresh start, choose **I want work** or **I need workers**. One installation
-can do both. There is no account, and an employer's phone number is not a login.
+Open the same browser or installation again to see your name, **Find work**,
+**Post work** and your saved jobs. Recognition depends on local storage, not the
+phone hardware, SIM or number. Upgrading from an earlier version preserves job
+keys and receipts and offers the last posting number when you first save a name.
 
-The app remembers the language, employer phone number, private keys to manage posts,
+The app remembers the language, name, mobile number, private keys to manage posts,
 and accepted work on this browser or installation. Anyone sharing it can access
 those records. There is no sync or recovery on another phone, in another browser
 profile, or after clearing site data. Some home-screen installations, including
@@ -54,21 +67,31 @@ those on iPhone, use separate storage. Use the same installation for ongoing wor
 
 * The app never asks for or handles money. Every work card says *never pay anyone to
   get work*, and the About section gives the emergency number 112.
-* Workers' locations are used only to search and are never stored.
-* An employer's number is shown only to a worker who taps **Call**, and is erased when
-  the last place is taken or the employer taps **Enough people**. The server keeps a
-  hash of each reservation key, not a worker's number. Jobs expire at the end of the
-  work day (India time). The next POST clears expired posts, reservations and counters.
+* GPS is requested at the pin, not during setup. The app uses a search location
+  to find work without storing it in the database. It stores a posted work site
+  rounded to approximately 100 m. **Map** opens the work site in Google Maps.
+* A poster's number is shown to anyone who taps **Call** and is erased when the
+  job fills, closes or is removed. A worker's name and mobile are stored per job
+  only on confirmed acceptance. Only the matching private posting key can retrieve
+  them through **My posted work**, including after the job fills. Never share
+  this browser or its keys with anyone who should not have access.
+* The database stores hashes of job keys. A separate `acceptance_contacts` table
+  is created automatically alongside existing reservations. Older acceptances
+  still count without a contact. Job and contact access ends at the end of the
+  work day (India time); the next POST deletes expired jobs, contacts,
+  reservations, reports and counters.
 * Anyone can report fake work; posts reported by 3 different people are hidden.
-* Abuse limits per network per day: 5 posts, 40 calls, 20 acceptance attempts, 10 reports; at most 3 open posts
+* Abuse limits per network per day: 5 posts, 40 calls, 20 acceptance attempts,
+  40 receipt lookups, 60 management requests, 10 reports; at most 3 open posts
   per phone number. Limits use a one-way daily hash of the network address, deleted the
   next day.
 * Strict Content-Security-Policy, no third-party scripts, fonts, trackers or cookies.
 
 ## Run it for free on Cloudflare
 
-Everything fits the Cloudflare free plan: Pages serves the site, Pages Functions run
-the small API in [`src/api.js`](src/api.js), and D1 stores the day's posts.
+The app uses Cloudflare's free plan, subject to its request and database quotas:
+Pages serves the site, Pages Functions run the small API in [`src/api.js`](src/api.js),
+and D1 stores current jobs and their accepted contacts.
 
 1. Fork or push this repository to GitHub.
 2. Cloudflare dashboard → **Storage & databases → D1** → *Create* a database named

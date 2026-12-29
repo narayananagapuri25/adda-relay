@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#086145">
 <meta name="description" content="Free daily work near you. Workers and employers at the morning adda, in Telugu, Hindi and English, by voice and pictures.">
-<meta name="build" content="3da786d4d4">
+<meta name="build" content="1d6c1b3a76">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -35,8 +35,20 @@ header{justify-content:space-between}
 #sound svg{width:34px;height:34px}
 #back,#home{min-width:62px}
 [hidden]{display:none!important}
-h1{font-size:clamp(1.35rem,5vw,1.7rem);text-align:center;line-height:1.45;margin:2px 0;font-weight:800;outline:0;text-wrap:balance}
+h1{font-size:clamp(1.35rem,5vw,1.7rem);text-align:center;line-height:1.45;margin:2px 0;font-weight:800;outline:0;text-wrap:balance;overflow-wrap:anywhere}
 main,#choices{display:grid;gap:12px;min-width:0}
+.field{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:0 8px;text-align:left}
+.field .art{grid-row:span 2;width:54px;height:66px}
+.field input{min-width:0;width:100%;border:2px solid #77958a;border-radius:14px;padding:8px 10px;min-height:52px;background:white;color:var(--ink);font:inherit;font-size:1.1rem}
+.field input:focus{outline:3px solid var(--jade);outline-offset:1px}
+.identity{display:grid;gap:4px;padding:12px;border-radius:18px;background:#d7f3ec;overflow-wrap:anywhere;text-align:center}
+.identity p{margin:0;font-size:1rem;font-weight:600}
+.identity bdi,.contact bdi{overflow-wrap:anywhere;min-width:0}
+.slip .contact{background:#e5f6ed;margin-top:5px}
+.contact span{min-width:0}
+.contact svg{color:var(--jade)}
+.contact small{font-variant-numeric:tabular-nums}
+.editProfile{min-height:48px;font-size:1rem}
 .choice{justify-content:flex-start;text-align:left;font-size:clamp(1.23rem,5.1vw,1.65rem);font-weight:800;gap:15px;padding:0 14px 0 4px;min-height:116px;border-radius:22px}
 .choice .art{width:32%;height:auto;max-height:132px;align-self:end}
 .choice .next{margin-left:auto;width:26px}
@@ -89,13 +101,14 @@ main,#choices{display:grid;gap:12px;min-width:0}
 .safe svg{width:22px;height:22px}
 .end{text-align:center;background:#eef4e9;padding:15px;border-radius:22px}
 .end .art{width:142px;height:118px;margin:auto}
+.end.summary{display:flex;align-items:center;justify-content:center;gap:10px}
+.end.summary .art{width:60px;height:54px;margin:0}
 .end .flag{color:var(--coral);width:90px;height:90px}
 .end p{margin:8px 0;font-size:1.08rem}
 .hint{margin:0;text-align:center;color:var(--shade);font-size:1rem}
 .pill{margin:0;padding:10px 6px;text-align:center;color:var(--shade);font-size:1rem}
 .dial{display:flex;align-items:center;justify-content:center;gap:12px;font-size:1.7rem;font-weight:800;letter-spacing:.05em;background:white;border:2px solid var(--line);border-radius:18px;min-height:64px;font-variant-numeric:tabular-nums}
-.dial span{color:var(--shade);font-size:1.2rem}
-#amount{width:7ch;min-width:0;border:0;border-bottom:2px solid var(--jade);font:inherit;text-align:center;color:var(--ink);background:transparent}
+#amount{width:7ch;min-width:0;min-height:44px;border:0;border-bottom:2px solid var(--jade);font:inherit;text-align:center;color:var(--ink);background:transparent}
 #payTotal{min-height:1.4em;text-align:center;font-weight:800}
 .keys{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .keys button{font-size:1.8rem;font-weight:800;min-height:58px}
@@ -109,7 +122,7 @@ details{width:min(94%,525px);margin:20px auto;font-weight:500;font-size:.83rem;c
 summary{cursor:pointer;text-align:center;min-height:46px}
 a{color:#075540}
 @media(max-width:560px){html,body{background:var(--cream)}.app{margin:0;border-radius:0;box-shadow:none;min-height:min(100svh,710px);padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));gap:12px}.langs{gap:6px}.choice .art{width:35%}.langs button{font-size:.95rem}.choice{gap:10px}.nums{gap:6px}.price{font-size:1.35rem}.note{font-size:.76rem;min-width:36px}.actions button{gap:5px}}
-@media(max-height:715px),(max-width:355px){.app{gap:8px;padding:9px 10px 12px;min-height:0}.brand{font-size:1rem}#free{font-size:.74rem}.langs button{font-size:.88rem;min-height:46px}.langs svg{width:18px}.tools button,#sound,.foot button{min-height:50px;padding:5px}#sound{font-size:1rem}#back,#home{min-width:48px}h1{font-size:1.22rem}main,#choices,.grid,.prices{gap:8px}.tile{min-height:103px;font-size:1rem}.tile .art{height:64px}.choice{min-height:92px;font-size:1.16rem}.choice .art{max-height:100px}.choice .next{width:20px}.nums .art{height:80px}.nums.more button{min-height:50px;font-size:1.3rem}.price{min-height:72px;font-size:1.2rem;gap:3px}.slip{padding:4px}.slip button{font-size:.99rem;padding:4px;gap:6px;min-height:45px}.slip small{font-size:.79rem}.slip .art{width:41px;height:39px}.big{font-size:1.36rem}.actions button{font-size:1rem;min-height:55px}.actions svg{width:25px;height:25px}.end .art{height:84px}.end{padding:7px}.dial{min-height:52px;font-size:1.45rem}.keys button{min-height:48px;font-size:1.5rem}.safe{min-height:42px;font-size:.9rem}}
+@media(max-height:715px),(max-width:355px){.app{gap:8px;padding:9px 10px 12px;min-height:0}.brand{font-size:1rem}#free{font-size:.74rem}.langs button{font-size:.88rem;min-height:46px}.langs svg{width:18px}.tools button,#sound,.foot button{min-height:50px;padding:5px}#sound{font-size:1rem}#back,#home{min-width:48px}h1{font-size:1.22rem}main,#choices,.grid,.prices{gap:8px}.tile{min-height:103px;font-size:1rem}.tile .art{height:64px}.choice{min-height:92px;font-size:1.16rem}.choice .art{max-height:100px}.choice .next{width:20px}.nums .art{height:80px}.nums.more button{min-height:50px;font-size:1.3rem}.price{min-height:72px;font-size:1.2rem;gap:3px}.slip{padding:4px}.slip button{font-size:.99rem;padding:4px;gap:6px;min-height:45px}.slip small{font-size:.79rem}.slip .art{width:41px;height:39px}.big{font-size:1.36rem}.actions button{font-size:1rem;min-height:55px}.actions svg{width:25px;height:25px}.end .art{height:84px}.end{padding:7px}.dial{min-height:52px;font-size:1.45rem}.keys button{min-height:48px;font-size:1.5rem}.safe{min-height:44px;font-size:.9rem}}
 @media(max-height:780px){.app{margin-block:0}}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
 </style>
@@ -218,12 +231,12 @@ a{color:#075540}
   <div class="foot"><button id="help"></button></div>
 </div>
 <details lang="en"><summary>About · Privacy · Safety · Credits</summary>
-  <p><b>Free for everyone.</b> Adda Relay has no fees, ads, sign-up or commission. It only helps workers and employers find each other and talk on the phone. It does not employ anyone, check anyone, or handle wages.</p>
-  <p><b>One app, both roles.</b> Choose I want work or I need workers each time. Installing the app does not create an account. Use the same browser or installation to return to your jobs. Anyone sharing it can see them. Clearing site data or changing phones can remove your access.</p>
+  <p><b>Free for everyone.</b> Adda Relay has no fees, ads or commission. It connects people by phone. It does not employ anyone, verify identities or handle wages.</p>
+  <p><b>One profile.</b> Save your name and Indian mobile number once on this browser or installed app. Use Find work and Post work whenever you like. There is no OTP, account or phone-number login. Anyone using this browser can see your details and jobs. Editing your details does not switch accounts or change information already shared. A different browser, installation, phone or cleared site data can mean losing access.</p>
   <p><b>Safety.</b> Never pay anyone money to get work. Agree the work, hours and pay on the phone before you travel. Go with someone you trust if unsure. In an emergency, call 112. Use the red flag to report fake work or anyone asking for money; posts reported by three people are hidden.</p>
-  <p><b>Accepting work.</b> Speak to the employer first. Call does not book a place. Once you agree, tap Accept work and confirm for one person. Your browser saves the work details and map under My accepted work. When the last place is taken, the job stops appearing in searches.</p>
+  <p><b>Accepting work.</b> Speak to the employer first. Call does not book a place. Once you agree, tap Accept work, check your details and confirm to share your name and mobile with that employer and take one place. Your browser saves the work details and map under My accepted work. When the last place is taken, the job stops appearing in searches.</p>
   <p><b>Pay.</b> The employer pays you directly. Tap I got paid only after receiving your wages. The checkmark is a reminder on this browser until the work day ends. It does not send money or notify the employer.</p>
-  <p><b>Privacy.</b> Workers: your location is used only to find nearby work and is never stored. We store a one-way code for each acceptance, not a worker phone number. Employers: we store the work type, number of people, daily pay, day, the work place (rounded to about 100 m), your phone number and your language. Your number is shown only to people who tap the call button. It is deleted when you close the job or the last place is taken. Expired posts and daily network abuse codes are cleared on the next submission. Your browser keeps your language, number, post keys and accepted work details on this device.</p>
+  <p><b>Privacy.</b> Setup does not send your details or ask for location. Search uses your location to find nearby work, not to create a location history. When you post, we save the work type, people, pay, day, approximate work place (about 100 m), phone and language. People who tap Call can see that phone number until the job closes. When you accept, we store your name and number for that job. Only the holder of the posting key can see them, including after the job fills, until the work day ends in India. Expired jobs, contacts, reservations and daily network abuse codes are deleted on the next submission. Your browser keeps your profile, language, private job keys and accepted work details.</p>
   <p><b>Open source.</b> <a href="https://github.com/narayananagapuri25/adda-relay">github.com/narayananagapuri25/adda-relay</a> (MIT licence).</p>
   <p>Synthetic voice prompts generated offline with Sulabh Katiyar’s Indic Tiny TTS
   (<a href="https://huggingface.co/sulabhkatiyar/indic-tiny-tts-telugu">Telugu</a>,
@@ -234,7 +247,7 @@ a{color:#075540}
   Models and speech datasets: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Vocos by Charactr (MIT). Speech slowed slightly, downsampled and compressed.</p>
 </details>
 <script>
-const audio={"te:listen":"/audio/te-listen-aea34616.voice","hi:listen":"/audio/hi-listen-1b3e82d3.voice","en:listen":"/audio/en-listen-6d74a6c1.voice","te:free":"/audio/te-free-352b6401.voice","hi:free":"/audio/hi-free-d8576c48.voice","en:free":"/audio/en-free-30296b47.voice","te:worker":"/audio/te-worker-80de0b92.voice","hi:worker":"/audio/hi-worker-26c60442.voice","en:worker":"/audio/en-worker-a1fb5aed.voice","te:employer":"/audio/te-employer-2bc8e942.voice","hi:employer":"/audio/hi-employer-ae73992c.voice","en:employer":"/audio/en-employer-d1c91102.voice","te:mine":"/audio/te-mine-6db8bd66.voice","hi:mine":"/audio/hi-mine-8977f134.voice","en:mine":"/audio/en-mine-dfe39daf.voice","te:assist":"/audio/te-assist-52da1f4f.voice","hi:assist":"/audio/hi-assist-04f89cf1.voice","en:assist":"/audio/en-assist-007ef50a.voice","te:jobsW":"/audio/te-jobsW-015bec22.voice","hi:jobsW":"/audio/hi-jobsW-4002bb84.voice","en:jobsW":"/audio/en-jobsW-3c0c143f.voice","te:jobsE":"/audio/te-jobsE-7598c09b.voice","hi:jobsE":"/audio/hi-jobsE-432e954d.voice","en:jobsE":"/audio/en-jobsE-87c419c2.voice","te:paint":"/audio/te-paint-917d5eba.voice","hi:paint":"/audio/hi-paint-5a6d401d.voice","en:paint":"/audio/en-paint-fd178979.voice","te:clean":"/audio/te-clean-272bc85a.voice","hi:clean":"/audio/hi-clean-9fde2bad.voice","en:clean":"/audio/en-clean-ce4d7c1b.voice","te:move":"/audio/te-move-ac7d26f0.voice","hi:move":"/audio/hi-move-0fe9b9e5.voice","en:move":"/audio/en-move-728f5c5a.voice","te:build":"/audio/te-build-c74d9693.voice","hi:build":"/audio/hi-build-4b1edc80.voice","en:build":"/audio/en-build-1f8b610e.voice","te:all":"/audio/te-all-423ce1e6.voice","hi:all":"/audio/hi-all-d7b795ac.voice","en:all":"/audio/en-all-5e94f1f8.voice","te:number":"/audio/te-number-d538c96b.voice","hi:number":"/audio/hi-number-9ed72876.voice","en:number":"/audio/en-number-25e354b3.voice","te:n1":"/audio/te-n1-64deff41.voice","hi:n1":"/audio/hi-n1-0171d00f.voice","en:n1":"/audio/en-n1-5c29cfee.voice","te:n2":"/audio/te-n2-900237d2.voice","hi:n2":"/audio/hi-n2-97820bd2.voice","en:n2":"/audio/en-n2-a26d6ce1.voice","te:n3":"/audio/te-n3-12fcaf54.voice","hi:n3":"/audio/hi-n3-92c5424b.voice","en:n3":"/audio/en-n3-67834bf7.voice","te:n4":"/audio/te-n4-d608e0b4.voice","hi:n4":"/audio/hi-n4-ae8f1c44.voice","en:n4":"/audio/en-n4-49335f3c.voice","te:n5":"/audio/te-n5-4210e8f1.voice","hi:n5":"/audio/hi-n5-873d6b92.voice","en:n5":"/audio/en-n5-870fbfee.voice","te:n6":"/audio/te-n6-151c35ef.voice","hi:n6":"/audio/hi-n6-76872322.voice","en:n6":"/audio/en-n6-e5ab420a.voice","te:n7":"/audio/te-n7-66935dc1.voice","hi:n7":"/audio/hi-n7-c36b6734.voice","en:n7":"/audio/en-n7-7af5f7c9.voice","te:n8":"/audio/te-n8-357eed8e.voice","hi:n8":"/audio/hi-n8-eea30a44.voice","en:n8":"/audio/en-n8-c34d859f.voice","te:n9":"/audio/te-n9-654f3fef.voice","hi:n9":"/audio/hi-n9-fab3056d.voice","en:n9":"/audio/en-n9-94f8dbce.voice","te:n10":"/audio/te-n10-ec538c29.voice","hi:n10":"/audio/hi-n10-0db44b4c.voice","en:n10":"/audio/en-n10-34c3d463.voice","te:rate":"/audio/te-rate-3e30632a.voice","hi:rate":"/audio/hi-rate-510c8fd5.voice","en:rate":"/audio/en-rate-f69c5800.voice","te:customPay":"/audio/te-customPay-3f9ec18a.voice","hi:customPay":"/audio/hi-customPay-afb56045.voice","en:customPay":"/audio/en-customPay-b01da9ce.voice","te:enterPay":"/audio/te-enterPay-587d8ddc.voice","hi:enterPay":"/audio/hi-enterPay-fe34e4f8.voice","en:enterPay":"/audio/en-enterPay-e1c2a2d6.voice","te:dailyPay":"/audio/te-dailyPay-d92a49c7.voice","hi:dailyPay":"/audio/hi-dailyPay-1cb6773c.voice","en:dailyPay":"/audio/en-dailyPay-114c75e0.voice","te:badpay":"/audio/te-badpay-d6f22f91.voice","hi:badpay":"/audio/hi-badpay-ca364951.voice","en:badpay":"/audio/en-badpay-759815ff.voice","te:each500":"/audio/te-each500-6043b96c.voice","hi:each500":"/audio/hi-each500-375374ce.voice","en:each500":"/audio/en-each500-f806e6ac.voice","te:each600":"/audio/te-each600-f45191d3.voice","hi:each600":"/audio/hi-each600-dd2ab2b6.voice","en:each600":"/audio/en-each600-d225be57.voice","te:each700":"/audio/te-each700-3b13c9cd.voice","hi:each700":"/audio/hi-each700-7078b809.voice","en:each700":"/audio/en-each700-918a324c.voice","te:each800":"/audio/te-each800-e69f4920.voice","hi:each800":"/audio/hi-each800-2082a30b.voice","en:each800":"/audio/en-each800-780c38d2.voice","te:each900":"/audio/te-each900-85002de8.voice","hi:each900":"/audio/hi-each900-e27d7dce.voice","en:each900":"/audio/en-each900-fdd1f7a3.voice","te:each1000":"/audio/te-each1000-32d71ff3.voice","hi:each1000":"/audio/hi-each1000-c3200794.voice","en:each1000":"/audio/en-each1000-af6e6f9c.voice","te:each1200":"/audio/te-each1200-018d72ea.voice","hi:each1200":"/audio/hi-each1200-0466eaa4.voice","en:each1200":"/audio/en-each1200-27a473dd.voice","te:each1500":"/audio/te-each1500-b95669e5.voice","hi:each1500":"/audio/hi-each1500-a64135c8.voice","en:each1500":"/audio/en-each1500-d0bb943e.voice","te:w500":"/audio/te-w500-8cba9934.voice","hi:w500":"/audio/hi-w500-6b44ccf1.voice","en:w500":"/audio/en-w500-4d8bf709.voice","te:w600":"/audio/te-w600-2114cb71.voice","hi:w600":"/audio/hi-w600-83b6f2f9.voice","en:w600":"/audio/en-w600-6ea540ee.voice","te:w700":"/audio/te-w700-3914d68b.voice","hi:w700":"/audio/hi-w700-d1b37e49.voice","en:w700":"/audio/en-w700-707eb753.voice","te:w800":"/audio/te-w800-e660cd94.voice","hi:w800":"/audio/hi-w800-7d2c700e.voice","en:w800":"/audio/en-w800-0494cc6a.voice","te:w900":"/audio/te-w900-d696466b.voice","hi:w900":"/audio/hi-w900-953de7bd.voice","en:w900":"/audio/en-w900-06216dc2.voice","te:w1000":"/audio/te-w1000-ae43559e.voice","hi:w1000":"/audio/hi-w1000-6cec1832.voice","en:w1000":"/audio/en-w1000-c546853f.voice","te:w1200":"/audio/te-w1200-72b11fcb.voice","hi:w1200":"/audio/hi-w1200-54c8b98b.voice","en:w1200":"/audio/en-w1200-50fa0f42.voice","te:w1500":"/audio/te-w1500-cdbec63b.voice","hi:w1500":"/audio/hi-w1500-cc3928b2.voice","en:w1500":"/audio/en-w1500-289e989b.voice","te:when":"/audio/te-when-2bcc62bd.voice","hi:when":"/audio/hi-when-36b7034d.voice","en:when":"/audio/en-when-93867920.voice","te:today":"/audio/te-today-144009df.voice","hi:today":"/audio/hi-today-99cab88f.voice","en:today":"/audio/en-today-e5f979b4.voice","te:tomorrow":"/audio/te-tomorrow-59a71ab0.voice","hi:tomorrow":"/audio/hi-tomorrow-cf34d216.voice","en:tomorrow":"/audio/en-tomorrow-0cf5a2e7.voice","te:whereW":"/audio/te-whereW-0ad87301.voice","hi:whereW":"/audio/hi-whereW-7bd543b7.voice","en:whereW":"/audio/en-whereW-022c027b.voice","te:whereE":"/audio/te-whereE-e80e05ca.voice","hi:whereE":"/audio/hi-whereE-456c4941.voice","en:whereE":"/audio/en-whereE-ffcd494a.voice","te:waitload":"/audio/te-waitload-11bb8a48.voice","hi:waitload":"/audio/hi-waitload-c3f5186a.voice","en:waitload":"/audio/en-waitload-58b2448d.voice","te:noloc":"/audio/te-noloc-b9b43911.voice","hi:noloc":"/audio/hi-noloc-dec088fd.voice","en:noloc":"/audio/en-noloc-47caaef6.voice","te:phone":"/audio/te-phone-091be47e.voice","hi:phone":"/audio/hi-phone-684f2f16.voice","en:phone":"/audio/en-phone-6af1d642.voice","te:d0":"/audio/te-d0-2650faec.voice","hi:d0":"/audio/hi-d0-635943fe.voice","en:d0":"/audio/en-d0-ca5a8ecb.voice","te:d1":"/audio/te-d1-4d1f6879.voice","hi:d1":"/audio/hi-d1-3914f18f.voice","en:d1":"/audio/en-d1-183a81b5.voice","te:d2":"/audio/te-d2-892c2b6d.voice","hi:d2":"/audio/hi-d2-9c703d0d.voice","en:d2":"/audio/en-d2-a3938eab.voice","te:d3":"/audio/te-d3-97008b5e.voice","hi:d3":"/audio/hi-d3-53e58f7e.voice","en:d3":"/audio/en-d3-73cde5cb.voice","te:d4":"/audio/te-d4-ab833d2f.voice","hi:d4":"/audio/hi-d4-a7dc03ca.voice","en:d4":"/audio/en-d4-2a48daa6.voice","te:d5":"/audio/te-d5-b9093c9f.voice","hi:d5":"/audio/hi-d5-b81d493a.voice","en:d5":"/audio/en-d5-df58d269.voice","te:d6":"/audio/te-d6-e7bccd81.voice","hi:d6":"/audio/hi-d6-377ebd08.voice","en:d6":"/audio/en-d6-58251d0d.voice","te:d7":"/audio/te-d7-3f330e69.voice","hi:d7":"/audio/hi-d7-bbfbba8f.voice","en:d7":"/audio/en-d7-7999c285.voice","te:d8":"/audio/te-d8-9dcab5f2.voice","hi:d8":"/audio/hi-d8-3125ecc6.voice","en:d8":"/audio/en-d8-51731fc7.voice","te:d9":"/audio/te-d9-50694595.voice","hi:d9":"/audio/hi-d9-def7c367.voice","en:d9":"/audio/en-d9-693d1e8c.voice","te:badphone":"/audio/te-badphone-effc619c.voice","hi:badphone":"/audio/hi-badphone-1b1ad478.voice","en:badphone":"/audio/en-badphone-97dc059f.voice","te:come":"/audio/te-come-bbe116a1.voice","hi:come":"/audio/hi-come-f3bceb91.voice","en:come":"/audio/en-come-51cf8a19.voice","te:consent":"/audio/te-consent-059734a1.voice","hi:consent":"/audio/hi-consent-b25c1cc0.voice","en:consent":"/audio/en-consent-550be47d.voice","te:post":"/audio/te-post-34ebb8fb.voice","hi:post":"/audio/hi-post-1c804163.voice","en:post":"/audio/en-post-3cf66a65.voice","te:edit":"/audio/te-edit-05924da1.voice","hi:edit":"/audio/hi-edit-7c309cfd.voice","en:edit":"/audio/en-edit-8fa806ff.voice","te:live":"/audio/te-live-8ab1a2cf.voice","hi:live":"/audio/hi-live-6c29dd23.voice","en:live":"/audio/en-live-e7810a6d.voice","te:stop":"/audio/te-stop-e83caa29.voice","hi:stop":"/audio/hi-stop-4042f9a8.voice","en:stop":"/audio/en-stop-07830330.voice","te:closed":"/audio/te-closed-6545af6a.voice","hi:closed":"/audio/hi-closed-c5f0dddf.voice","en:closed":"/audio/en-closed-78f9a662.voice","te:none":"/audio/te-none-4ecc0581.voice","hi:none":"/audio/hi-none-c81e9115.voice","en:none":"/audio/en-none-c85b68ec.voice","te:km0":"/audio/te-km0-968d7c6a.voice","hi:km0":"/audio/hi-km0-047c011a.voice","en:km0":"/audio/en-km0-3393697a.voice","te:km1":"/audio/te-km1-7552fcff.voice","hi:km1":"/audio/hi-km1-61b21a01.voice","en:km1":"/audio/en-km1-fcbdbf11.voice","te:km2":"/audio/te-km2-93db368b.voice","hi:km2":"/audio/hi-km2-89c263b2.voice","en:km2":"/audio/en-km2-5fa5bc5e.voice","te:km3":"/audio/te-km3-128fb2c8.voice","hi:km3":"/audio/hi-km3-2fec9bf4.voice","en:km3":"/audio/en-km3-fe4ab7c9.voice","te:km4":"/audio/te-km4-f27b6d35.voice","hi:km4":"/audio/hi-km4-e55f84ff.voice","en:km4":"/audio/en-km4-de5ad610.voice","te:km5":"/audio/te-km5-b2506c32.voice","hi:km5":"/audio/hi-km5-612a6ddc.voice","en:km5":"/audio/en-km5-defd9cb3.voice","te:km6":"/audio/te-km6-c2020d79.voice","hi:km6":"/audio/hi-km6-840bfcdc.voice","en:km6":"/audio/en-km6-fb35b767.voice","te:km7":"/audio/te-km7-74932bc3.voice","hi:km7":"/audio/hi-km7-4ddab6f7.voice","en:km7":"/audio/en-km7-36939a2c.voice","te:km8":"/audio/te-km8-5af822ca.voice","hi:km8":"/audio/hi-km8-2f2eb243.voice","en:km8":"/audio/en-km8-323c840b.voice","te:km9":"/audio/te-km9-710c7e90.voice","hi:km9":"/audio/hi-km9-e6d60317.voice","en:km9":"/audio/en-km9-45fea903.voice","te:km10":"/audio/te-km10-70bcbf26.voice","hi:km10":"/audio/hi-km10-7c0c0008.voice","en:km10":"/audio/en-km10-4b171463.voice","te:call":"/audio/te-call-963164b0.voice","hi:call":"/audio/hi-call-90df403f.voice","en:call":"/audio/en-call-2bc5632f.voice","te:first":"/audio/te-first-d7f58bb2.voice","hi:first":"/audio/hi-first-72c7469c.voice","en:first":"/audio/en-first-a91e9b08.voice","te:accept":"/audio/te-accept-f7521503.voice","hi:accept":"/audio/hi-accept-ed00f5a8.voice","en:accept":"/audio/en-accept-f8dff873.voice","te:agree":"/audio/te-agree-b1925661.voice","hi:agree":"/audio/hi-agree-9dcea83c.voice","en:agree":"/audio/en-agree-0b960f79.voice","te:accepted":"/audio/te-accepted-c71fcc6f.voice","hi:accepted":"/audio/hi-accepted-d478c5f5.voice","en:accepted":"/audio/en-accepted-8edfc540.voice","te:myWork":"/audio/te-myWork-718e1a3b.voice","hi:myWork":"/audio/hi-myWork-9bf2aee0.voice","en:myWork":"/audio/en-myWork-8198d106.voice","te:gotPaid":"/audio/te-gotPaid-8619d869.voice","hi:gotPaid":"/audio/hi-gotPaid-9e73918c.voice","en:gotPaid":"/audio/en-gotPaid-57006d93.voice","te:paid":"/audio/te-paid-94cade91.voice","hi:paid":"/audio/hi-paid-79f566c8.voice","en:paid":"/audio/en-paid-df3828b1.voice","te:places":"/audio/te-places-110e5ad8.voice","hi:places":"/audio/hi-places-61e37ddf.voice","en:places":"/audio/en-places-9aa7c08f.voice","te:dir":"/audio/te-dir-47633f56.voice","hi:dir":"/audio/hi-dir-54de7190.voice","en:dir":"/audio/en-dir-01eb32cb.voice","te:safe":"/audio/te-safe-8d698551.voice","hi:safe":"/audio/hi-safe-d3707a50.voice","en:safe":"/audio/en-safe-87275f42.voice","te:nextjob":"/audio/te-nextjob-4beeaf62.voice","hi:nextjob":"/audio/hi-nextjob-472f8d5a.voice","en:nextjob":"/audio/en-nextjob-96f683dd.voice","te:report":"/audio/te-report-a22bd01b.voice","hi:report":"/audio/hi-report-90078a98.voice","en:report":"/audio/en-report-0b276c58.voice","te:reported":"/audio/te-reported-a827879b.voice","hi:reported":"/audio/hi-reported-dd053308.voice","en:reported":"/audio/en-reported-a786bd33.voice","te:gone":"/audio/te-gone-58df946b.voice","hi:gone":"/audio/hi-gone-bc1da61e.voice","en:gone":"/audio/en-gone-9711253e.voice","te:neterr":"/audio/te-neterr-032a62de.voice","hi:neterr":"/audio/hi-neterr-f389f519.voice","en:neterr":"/audio/en-neterr-480ba511.voice","te:oops":"/audio/te-oops-b2f98636.voice","hi:oops":"/audio/hi-oops-7e14d21d.voice","en:oops":"/audio/en-oops-8fbe4598.voice","te:limit":"/audio/te-limit-d6866aaa.voice","hi:limit":"/audio/hi-limit-33f6c0e8.voice","en:limit":"/audio/en-limit-7e07c429.voice","te:helpW":"/audio/te-helpW-19178394.voice","hi:helpW":"/audio/hi-helpW-5b711e0b.voice","en:helpW":"/audio/en-helpW-58ef9d62.voice","te:helpE":"/audio/te-helpE-2235790d.voice","hi:helpE":"/audio/hi-helpE-cd3acd4c.voice","en:helpE":"/audio/en-helpE-5784d45c.voice","te:helpCall":"/audio/te-helpCall-3305da17.voice","hi:helpCall":"/audio/hi-helpCall-58b35a92.voice","en:helpCall":"/audio/en-helpCall-47111565.voice"};
+const audio={"te:listen":"/audio/te-listen-aea34616.voice","hi:listen":"/audio/hi-listen-1b3e82d3.voice","en:listen":"/audio/en-listen-6d74a6c1.voice","te:free":"/audio/te-free-352b6401.voice","hi:free":"/audio/hi-free-d8576c48.voice","en:free":"/audio/en-free-30296b47.voice","te:yourName":"/audio/te-yourName-d08b3755.voice","hi:yourName":"/audio/hi-yourName-4f742e9c.voice","en:yourName":"/audio/en-yourName-d9fe86ab.voice","te:yourNumber":"/audio/te-yourNumber-eca6a680.voice","hi:yourNumber":"/audio/hi-yourNumber-f00f9a79.voice","en:yourNumber":"/audio/en-yourNumber-00626987.voice","te:saveDetails":"/audio/te-saveDetails-1fa913fc.voice","hi:saveDetails":"/audio/hi-saveDetails-c507431c.voice","en:saveDetails":"/audio/en-saveDetails-efb2a059.voice","te:editDetails":"/audio/te-editDetails-41bd5aea.voice","hi:editDetails":"/audio/hi-editDetails-37a6f148.voice","en:editDetails":"/audio/en-editDetails-1d3ef725.voice","te:badname":"/audio/te-badname-9adcce82.voice","hi:badname":"/audio/hi-badname-02e6a97d.voice","en:badname":"/audio/en-badname-4000bf65.voice","te:storage":"/audio/te-storage-b81b02bd.voice","hi:storage":"/audio/hi-storage-07674561.voice","en:storage":"/audio/en-storage-724157ed.voice","te:unavailable":"/audio/te-unavailable-03b29759.voice","hi:unavailable":"/audio/hi-unavailable-8a99223d.voice","en:unavailable":"/audio/en-unavailable-91417f24.voice","te:unconfirmed":"/audio/te-unconfirmed-0ce39a85.voice","hi:unconfirmed":"/audio/hi-unconfirmed-7e5ffc35.voice","en:unconfirmed":"/audio/en-unconfirmed-6b51d350.voice","te:worker":"/audio/te-worker-80de0b92.voice","hi:worker":"/audio/hi-worker-26c60442.voice","en:worker":"/audio/en-worker-a1fb5aed.voice","te:employer":"/audio/te-employer-2bc8e942.voice","hi:employer":"/audio/hi-employer-ae73992c.voice","en:employer":"/audio/en-employer-d1c91102.voice","te:mine":"/audio/te-mine-6db8bd66.voice","hi:mine":"/audio/hi-mine-8977f134.voice","en:mine":"/audio/en-mine-dfe39daf.voice","te:assist":"/audio/te-assist-52da1f4f.voice","hi:assist":"/audio/hi-assist-04f89cf1.voice","en:assist":"/audio/en-assist-007ef50a.voice","te:jobsW":"/audio/te-jobsW-015bec22.voice","hi:jobsW":"/audio/hi-jobsW-4002bb84.voice","en:jobsW":"/audio/en-jobsW-3c0c143f.voice","te:jobsE":"/audio/te-jobsE-7598c09b.voice","hi:jobsE":"/audio/hi-jobsE-432e954d.voice","en:jobsE":"/audio/en-jobsE-87c419c2.voice","te:paint":"/audio/te-paint-917d5eba.voice","hi:paint":"/audio/hi-paint-5a6d401d.voice","en:paint":"/audio/en-paint-fd178979.voice","te:clean":"/audio/te-clean-272bc85a.voice","hi:clean":"/audio/hi-clean-9fde2bad.voice","en:clean":"/audio/en-clean-ce4d7c1b.voice","te:move":"/audio/te-move-ac7d26f0.voice","hi:move":"/audio/hi-move-0fe9b9e5.voice","en:move":"/audio/en-move-728f5c5a.voice","te:build":"/audio/te-build-c74d9693.voice","hi:build":"/audio/hi-build-4b1edc80.voice","en:build":"/audio/en-build-1f8b610e.voice","te:all":"/audio/te-all-423ce1e6.voice","hi:all":"/audio/hi-all-d7b795ac.voice","en:all":"/audio/en-all-5e94f1f8.voice","te:number":"/audio/te-number-d538c96b.voice","hi:number":"/audio/hi-number-9ed72876.voice","en:number":"/audio/en-number-25e354b3.voice","te:n1":"/audio/te-n1-64deff41.voice","hi:n1":"/audio/hi-n1-0171d00f.voice","en:n1":"/audio/en-n1-5c29cfee.voice","te:n2":"/audio/te-n2-900237d2.voice","hi:n2":"/audio/hi-n2-97820bd2.voice","en:n2":"/audio/en-n2-a26d6ce1.voice","te:n3":"/audio/te-n3-12fcaf54.voice","hi:n3":"/audio/hi-n3-92c5424b.voice","en:n3":"/audio/en-n3-67834bf7.voice","te:n4":"/audio/te-n4-d608e0b4.voice","hi:n4":"/audio/hi-n4-ae8f1c44.voice","en:n4":"/audio/en-n4-49335f3c.voice","te:n5":"/audio/te-n5-4210e8f1.voice","hi:n5":"/audio/hi-n5-873d6b92.voice","en:n5":"/audio/en-n5-870fbfee.voice","te:n6":"/audio/te-n6-151c35ef.voice","hi:n6":"/audio/hi-n6-76872322.voice","en:n6":"/audio/en-n6-e5ab420a.voice","te:n7":"/audio/te-n7-66935dc1.voice","hi:n7":"/audio/hi-n7-c36b6734.voice","en:n7":"/audio/en-n7-7af5f7c9.voice","te:n8":"/audio/te-n8-357eed8e.voice","hi:n8":"/audio/hi-n8-eea30a44.voice","en:n8":"/audio/en-n8-c34d859f.voice","te:n9":"/audio/te-n9-654f3fef.voice","hi:n9":"/audio/hi-n9-fab3056d.voice","en:n9":"/audio/en-n9-94f8dbce.voice","te:n10":"/audio/te-n10-ec538c29.voice","hi:n10":"/audio/hi-n10-0db44b4c.voice","en:n10":"/audio/en-n10-34c3d463.voice","te:rate":"/audio/te-rate-3e30632a.voice","hi:rate":"/audio/hi-rate-510c8fd5.voice","en:rate":"/audio/en-rate-f69c5800.voice","te:customPay":"/audio/te-customPay-3f9ec18a.voice","hi:customPay":"/audio/hi-customPay-afb56045.voice","en:customPay":"/audio/en-customPay-b01da9ce.voice","te:enterPay":"/audio/te-enterPay-587d8ddc.voice","hi:enterPay":"/audio/hi-enterPay-fe34e4f8.voice","en:enterPay":"/audio/en-enterPay-e1c2a2d6.voice","te:dailyPay":"/audio/te-dailyPay-d92a49c7.voice","hi:dailyPay":"/audio/hi-dailyPay-1cb6773c.voice","en:dailyPay":"/audio/en-dailyPay-114c75e0.voice","te:badpay":"/audio/te-badpay-d6f22f91.voice","hi:badpay":"/audio/hi-badpay-ca364951.voice","en:badpay":"/audio/en-badpay-759815ff.voice","te:each500":"/audio/te-each500-6043b96c.voice","hi:each500":"/audio/hi-each500-375374ce.voice","en:each500":"/audio/en-each500-f806e6ac.voice","te:each600":"/audio/te-each600-f45191d3.voice","hi:each600":"/audio/hi-each600-dd2ab2b6.voice","en:each600":"/audio/en-each600-d225be57.voice","te:each700":"/audio/te-each700-3b13c9cd.voice","hi:each700":"/audio/hi-each700-7078b809.voice","en:each700":"/audio/en-each700-918a324c.voice","te:each800":"/audio/te-each800-e69f4920.voice","hi:each800":"/audio/hi-each800-2082a30b.voice","en:each800":"/audio/en-each800-780c38d2.voice","te:each900":"/audio/te-each900-85002de8.voice","hi:each900":"/audio/hi-each900-e27d7dce.voice","en:each900":"/audio/en-each900-fdd1f7a3.voice","te:each1000":"/audio/te-each1000-32d71ff3.voice","hi:each1000":"/audio/hi-each1000-c3200794.voice","en:each1000":"/audio/en-each1000-af6e6f9c.voice","te:each1200":"/audio/te-each1200-018d72ea.voice","hi:each1200":"/audio/hi-each1200-0466eaa4.voice","en:each1200":"/audio/en-each1200-27a473dd.voice","te:each1500":"/audio/te-each1500-b95669e5.voice","hi:each1500":"/audio/hi-each1500-a64135c8.voice","en:each1500":"/audio/en-each1500-d0bb943e.voice","te:w500":"/audio/te-w500-8cba9934.voice","hi:w500":"/audio/hi-w500-6b44ccf1.voice","en:w500":"/audio/en-w500-4d8bf709.voice","te:w600":"/audio/te-w600-2114cb71.voice","hi:w600":"/audio/hi-w600-83b6f2f9.voice","en:w600":"/audio/en-w600-6ea540ee.voice","te:w700":"/audio/te-w700-3914d68b.voice","hi:w700":"/audio/hi-w700-d1b37e49.voice","en:w700":"/audio/en-w700-707eb753.voice","te:w800":"/audio/te-w800-e660cd94.voice","hi:w800":"/audio/hi-w800-7d2c700e.voice","en:w800":"/audio/en-w800-0494cc6a.voice","te:w900":"/audio/te-w900-d696466b.voice","hi:w900":"/audio/hi-w900-953de7bd.voice","en:w900":"/audio/en-w900-06216dc2.voice","te:w1000":"/audio/te-w1000-ae43559e.voice","hi:w1000":"/audio/hi-w1000-6cec1832.voice","en:w1000":"/audio/en-w1000-c546853f.voice","te:w1200":"/audio/te-w1200-72b11fcb.voice","hi:w1200":"/audio/hi-w1200-54c8b98b.voice","en:w1200":"/audio/en-w1200-50fa0f42.voice","te:w1500":"/audio/te-w1500-cdbec63b.voice","hi:w1500":"/audio/hi-w1500-cc3928b2.voice","en:w1500":"/audio/en-w1500-289e989b.voice","te:when":"/audio/te-when-2bcc62bd.voice","hi:when":"/audio/hi-when-36b7034d.voice","en:when":"/audio/en-when-93867920.voice","te:today":"/audio/te-today-144009df.voice","hi:today":"/audio/hi-today-99cab88f.voice","en:today":"/audio/en-today-e5f979b4.voice","te:tomorrow":"/audio/te-tomorrow-59a71ab0.voice","hi:tomorrow":"/audio/hi-tomorrow-cf34d216.voice","en:tomorrow":"/audio/en-tomorrow-0cf5a2e7.voice","te:whereW":"/audio/te-whereW-0ad87301.voice","hi:whereW":"/audio/hi-whereW-7bd543b7.voice","en:whereW":"/audio/en-whereW-022c027b.voice","te:whereE":"/audio/te-whereE-e80e05ca.voice","hi:whereE":"/audio/hi-whereE-456c4941.voice","en:whereE":"/audio/en-whereE-ffcd494a.voice","te:waitload":"/audio/te-waitload-11bb8a48.voice","hi:waitload":"/audio/hi-waitload-c3f5186a.voice","en:waitload":"/audio/en-waitload-58b2448d.voice","te:noloc":"/audio/te-noloc-b9b43911.voice","hi:noloc":"/audio/hi-noloc-dec088fd.voice","en:noloc":"/audio/en-noloc-47caaef6.voice","te:phone":"/audio/te-phone-091be47e.voice","hi:phone":"/audio/hi-phone-684f2f16.voice","en:phone":"/audio/en-phone-6af1d642.voice","te:d0":"/audio/te-d0-2650faec.voice","hi:d0":"/audio/hi-d0-635943fe.voice","en:d0":"/audio/en-d0-ca5a8ecb.voice","te:d1":"/audio/te-d1-4d1f6879.voice","hi:d1":"/audio/hi-d1-3914f18f.voice","en:d1":"/audio/en-d1-183a81b5.voice","te:d2":"/audio/te-d2-892c2b6d.voice","hi:d2":"/audio/hi-d2-9c703d0d.voice","en:d2":"/audio/en-d2-a3938eab.voice","te:d3":"/audio/te-d3-97008b5e.voice","hi:d3":"/audio/hi-d3-53e58f7e.voice","en:d3":"/audio/en-d3-73cde5cb.voice","te:d4":"/audio/te-d4-ab833d2f.voice","hi:d4":"/audio/hi-d4-a7dc03ca.voice","en:d4":"/audio/en-d4-2a48daa6.voice","te:d5":"/audio/te-d5-b9093c9f.voice","hi:d5":"/audio/hi-d5-b81d493a.voice","en:d5":"/audio/en-d5-df58d269.voice","te:d6":"/audio/te-d6-e7bccd81.voice","hi:d6":"/audio/hi-d6-377ebd08.voice","en:d6":"/audio/en-d6-58251d0d.voice","te:d7":"/audio/te-d7-3f330e69.voice","hi:d7":"/audio/hi-d7-bbfbba8f.voice","en:d7":"/audio/en-d7-7999c285.voice","te:d8":"/audio/te-d8-9dcab5f2.voice","hi:d8":"/audio/hi-d8-3125ecc6.voice","en:d8":"/audio/en-d8-51731fc7.voice","te:d9":"/audio/te-d9-50694595.voice","hi:d9":"/audio/hi-d9-def7c367.voice","en:d9":"/audio/en-d9-693d1e8c.voice","te:badphone":"/audio/te-badphone-effc619c.voice","hi:badphone":"/audio/hi-badphone-1b1ad478.voice","en:badphone":"/audio/en-badphone-97dc059f.voice","te:come":"/audio/te-come-bbe116a1.voice","hi:come":"/audio/hi-come-f3bceb91.voice","en:come":"/audio/en-come-51cf8a19.voice","te:consent":"/audio/te-consent-059734a1.voice","hi:consent":"/audio/hi-consent-b25c1cc0.voice","en:consent":"/audio/en-consent-550be47d.voice","te:post":"/audio/te-post-34ebb8fb.voice","hi:post":"/audio/hi-post-1c804163.voice","en:post":"/audio/en-post-3cf66a65.voice","te:edit":"/audio/te-edit-05924da1.voice","hi:edit":"/audio/hi-edit-7c309cfd.voice","en:edit":"/audio/en-edit-8fa806ff.voice","te:live":"/audio/te-live-8ab1a2cf.voice","hi:live":"/audio/hi-live-6c29dd23.voice","en:live":"/audio/en-live-e7810a6d.voice","te:stop":"/audio/te-stop-e83caa29.voice","hi:stop":"/audio/hi-stop-4042f9a8.voice","en:stop":"/audio/en-stop-07830330.voice","te:closed":"/audio/te-closed-6545af6a.voice","hi:closed":"/audio/hi-closed-c5f0dddf.voice","en:closed":"/audio/en-closed-78f9a662.voice","te:none":"/audio/te-none-4ecc0581.voice","hi:none":"/audio/hi-none-c81e9115.voice","en:none":"/audio/en-none-c85b68ec.voice","te:km0":"/audio/te-km0-968d7c6a.voice","hi:km0":"/audio/hi-km0-047c011a.voice","en:km0":"/audio/en-km0-3393697a.voice","te:km1":"/audio/te-km1-7552fcff.voice","hi:km1":"/audio/hi-km1-61b21a01.voice","en:km1":"/audio/en-km1-fcbdbf11.voice","te:km2":"/audio/te-km2-93db368b.voice","hi:km2":"/audio/hi-km2-89c263b2.voice","en:km2":"/audio/en-km2-5fa5bc5e.voice","te:km3":"/audio/te-km3-128fb2c8.voice","hi:km3":"/audio/hi-km3-2fec9bf4.voice","en:km3":"/audio/en-km3-fe4ab7c9.voice","te:km4":"/audio/te-km4-f27b6d35.voice","hi:km4":"/audio/hi-km4-e55f84ff.voice","en:km4":"/audio/en-km4-de5ad610.voice","te:km5":"/audio/te-km5-b2506c32.voice","hi:km5":"/audio/hi-km5-612a6ddc.voice","en:km5":"/audio/en-km5-defd9cb3.voice","te:km6":"/audio/te-km6-c2020d79.voice","hi:km6":"/audio/hi-km6-840bfcdc.voice","en:km6":"/audio/en-km6-fb35b767.voice","te:km7":"/audio/te-km7-74932bc3.voice","hi:km7":"/audio/hi-km7-4ddab6f7.voice","en:km7":"/audio/en-km7-36939a2c.voice","te:km8":"/audio/te-km8-5af822ca.voice","hi:km8":"/audio/hi-km8-2f2eb243.voice","en:km8":"/audio/en-km8-323c840b.voice","te:km9":"/audio/te-km9-710c7e90.voice","hi:km9":"/audio/hi-km9-e6d60317.voice","en:km9":"/audio/en-km9-45fea903.voice","te:km10":"/audio/te-km10-70bcbf26.voice","hi:km10":"/audio/hi-km10-7c0c0008.voice","en:km10":"/audio/en-km10-4b171463.voice","te:call":"/audio/te-call-963164b0.voice","hi:call":"/audio/hi-call-90df403f.voice","en:call":"/audio/en-call-2bc5632f.voice","te:first":"/audio/te-first-d7f58bb2.voice","hi:first":"/audio/hi-first-72c7469c.voice","en:first":"/audio/en-first-a91e9b08.voice","te:accept":"/audio/te-accept-f7521503.voice","hi:accept":"/audio/hi-accept-ed00f5a8.voice","en:accept":"/audio/en-accept-f8dff873.voice","te:share":"/audio/te-share-3677c960.voice","hi:share":"/audio/hi-share-f1fb4a07.voice","en:share":"/audio/en-share-22faf9ac.voice","te:contacts":"/audio/te-contacts-45d30272.voice","hi:contacts":"/audio/hi-contacts-2dcc278d.voice","en:contacts":"/audio/en-contacts-e2c5b749.voice","te:agree":"/audio/te-agree-b1925661.voice","hi:agree":"/audio/hi-agree-9dcea83c.voice","en:agree":"/audio/en-agree-0b960f79.voice","te:accepted":"/audio/te-accepted-c71fcc6f.voice","hi:accepted":"/audio/hi-accepted-d478c5f5.voice","en:accepted":"/audio/en-accepted-8edfc540.voice","te:myWork":"/audio/te-myWork-718e1a3b.voice","hi:myWork":"/audio/hi-myWork-9bf2aee0.voice","en:myWork":"/audio/en-myWork-8198d106.voice","te:gotPaid":"/audio/te-gotPaid-8619d869.voice","hi:gotPaid":"/audio/hi-gotPaid-9e73918c.voice","en:gotPaid":"/audio/en-gotPaid-57006d93.voice","te:paid":"/audio/te-paid-94cade91.voice","hi:paid":"/audio/hi-paid-79f566c8.voice","en:paid":"/audio/en-paid-df3828b1.voice","te:places":"/audio/te-places-110e5ad8.voice","hi:places":"/audio/hi-places-61e37ddf.voice","en:places":"/audio/en-places-9aa7c08f.voice","te:dir":"/audio/te-dir-47633f56.voice","hi:dir":"/audio/hi-dir-54de7190.voice","en:dir":"/audio/en-dir-01eb32cb.voice","te:safe":"/audio/te-safe-8d698551.voice","hi:safe":"/audio/hi-safe-d3707a50.voice","en:safe":"/audio/en-safe-87275f42.voice","te:nextjob":"/audio/te-nextjob-4beeaf62.voice","hi:nextjob":"/audio/hi-nextjob-472f8d5a.voice","en:nextjob":"/audio/en-nextjob-96f683dd.voice","te:report":"/audio/te-report-a22bd01b.voice","hi:report":"/audio/hi-report-90078a98.voice","en:report":"/audio/en-report-0b276c58.voice","te:reported":"/audio/te-reported-a827879b.voice","hi:reported":"/audio/hi-reported-dd053308.voice","en:reported":"/audio/en-reported-a786bd33.voice","te:gone":"/audio/te-gone-58df946b.voice","hi:gone":"/audio/hi-gone-bc1da61e.voice","en:gone":"/audio/en-gone-9711253e.voice","te:neterr":"/audio/te-neterr-032a62de.voice","hi:neterr":"/audio/hi-neterr-f389f519.voice","en:neterr":"/audio/en-neterr-480ba511.voice","te:oops":"/audio/te-oops-b2f98636.voice","hi:oops":"/audio/hi-oops-7e14d21d.voice","en:oops":"/audio/en-oops-8fbe4598.voice","te:limit":"/audio/te-limit-d6866aaa.voice","hi:limit":"/audio/hi-limit-33f6c0e8.voice","en:limit":"/audio/en-limit-7e07c429.voice","te:helpW":"/audio/te-helpW-19178394.voice","hi:helpW":"/audio/hi-helpW-5b711e0b.voice","en:helpW":"/audio/en-helpW-58ef9d62.voice","te:helpE":"/audio/te-helpE-2235790d.voice","hi:helpE":"/audio/hi-helpE-cd3acd4c.voice","en:helpE":"/audio/en-helpE-5784d45c.voice","te:helpCall":"/audio/te-helpCall-3305da17.voice","hi:helpCall":"/audio/hi-helpCall-58b35a92.voice","en:helpCall":"/audio/en-helpCall-47111565.voice"};
 const $=id=>document.getElementById(id);
 const languages=['te','hi','en'];
 const WORK=['paint','clean','move','build'];
@@ -242,34 +255,69 @@ const PEOPLE=[1,2,3,4,5,6,8,10];
 const PAY=[500,600,700,800,900,1000,1200,1500];
 const BILLS={500:[500],600:[500,100],700:[500,100,100],800:[500,200,100],900:[500,200,200],1000:[500,500],1200:[500,500,200],1500:[500,500,500]};
 const tones=['peach','aqua','blue','butter'];
+const problem=code=>Object.assign(new Error(code),{code});
+const unreadable=new Set();
 const store={
-  get(key,fallback){try{const v=localStorage.getItem('adda.'+key);return v===null?fallback:JSON.parse(v)}catch{return fallback}},
-  set(key,value){try{localStorage.setItem('adda.'+key,JSON.stringify(value))}catch{}}
+  get(key,fallback){
+    try{
+      const raw=localStorage.getItem('adda.'+key);
+      const value=raw===null?fallback:JSON.parse(raw);
+      if(Array.isArray(fallback)&&!Array.isArray(value))throw new TypeError();
+      unreadable.delete(key);
+      return value;
+    }catch(e){
+      unreadable.add(key);
+      console.warn('Cannot read saved '+key,e.name);
+      return fallback;
+    }
+  },
+  set(key,value){
+    if(unreadable.has(key)&&['places','mine'].includes(key))throw problem('storage');
+    const raw=JSON.stringify(value);
+    try{
+      localStorage.setItem('adda.'+key,raw);
+      if(localStorage.getItem('adda.'+key)===raw){unreadable.delete(key);return}
+    }catch(e){console.warn('Cannot save '+key,e.name)}
+    throw problem('storage');
+  }
 };
+const validName=n=>typeof n==='string'&&/^\p{L}[\p{L}\p{M} .'\u2019\u200c\u200d-]{0,59}$/u.test(n);
+const validPhone=p=>typeof p==='string'&&/^[6-9]\d{9}$/.test(p)&&!/^(\d)\1{9}$/.test(p);
+function mobile(value){
+  if(typeof value!=='string'||!/^\+?[\d ()-]+$/.test(value.trim()))return '';
+  const digits=value.replace(/\D/g,'').replace(/^(?:91|0)(?=\d{10}$)/,'');
+  return validPhone(digits)?digits:'';
+}
+function savedProfile(){
+  const p=store.get('profile',null);
+  return validName(p?.name)&&validPhone(p.phone)?{name:p.name,phone:p.phone}:null;
+}
+const indiaDay=(offset=0)=>new Date(Date.now()+19800000+offset*86400000).toISOString().slice(0,10);
+const jobDay=when=>indiaDay(when==='today'?0:1);
+const savedPosts=()=>store.get('mine',[]).filter(p=>p&&typeof p.id==='string'&&typeof p.token==='string'&&(!p.day||p.day>=indiaDay()));
 let lang=languages.indexOf(store.get('lang',''));
 const first0=lang<0;
 if(lang<0)lang=/^hi\b/i.test(navigator.language||'')?1:0;
-let page='start',role='',work='paint',people=1,when='today',idx=0;
+let profile=savedProfile(),draft=null,posts=savedPosts(),postAttempt=null;
+let page=profile?'start':'profile',role='',work='paint',people=1,when='today',idx=0;
 let visited=[],first=first0,help='',busy=false,loc=null,jobs=[],mineJobs=[],revealed={};
 let pay=0,payDraft='';
-let digits=String(store.get('phone','')).replace(/\D/g,'').slice(0,10);
-let posts=(store.get('mine',[])||[]).filter(p=>p&&typeof p.id==='string'&&typeof p.token==='string');
-const indiaDay=(offset=0)=>new Date(Date.now()+19800000+offset*86400000).toISOString().slice(0,10);
-function places(){
-  const all=store.get('places',[]);
-  const current=all.filter(p=>p.day>=indiaDay());
-  if(all.length!==current.length)store.set('places',current);
-  return current;
+let currentDay=indiaDay();
+const places=()=>store.get('places',[]).filter(p=>p&&p.day>=indiaDay()&&typeof p.id==='string'&&typeof p.key==='string');
+function expireJobs(){
+  for(const key of ['places','mine']){
+    const all=store.get(key,[]);
+    const current=all.filter(p=>!p?.day||p.day>=currentDay);
+    if(all.length!==current.length)store.set(key,current);
+  }
 }
-const acceptedWork=()=>places().filter(p=>p.work);
+const acceptedWork=()=>places().filter(p=>WORK.includes(p.work));
 function savePlace(place){
   const all=places();
   const index=all.findIndex(p=>p.id===place.id);
   if(index<0)all.unshift(place);
   else all[index]=place;
   store.set('places',all);
-  const saved=places().find(p=>p.id===place.id);
-  if(!saved||saved.key!==place.key||saved.work!==place.work||saved.paid!==place.paid)throw problem('oops');
 }
 let context,source,cueFrame,openedAt=0,ticket=0,pending=false;
 const tr=(...words)=>words[lang];
@@ -283,6 +331,7 @@ const money=n=>'₹'+Number(n).toLocaleString('en-IN');
 const workName=w=>labels[w]?.[lang]||'';
 const button=(action,cls,content,extra='')=>`<button type="button" data-action="${action}" class="${cls}"${extra}>${content}</button>`;
 const safeId=id=>String(id).replace(/[^\w-]/g,'');
+const text=value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const sel=action=>`[data-action="${action}"]`;
 const homeLabel=()=>tr('మొదటికి','शुरू से','Start again');
 const goBack=()=>tr('వెనక్కి','वापस','Go back');
@@ -295,7 +344,6 @@ const placesLeft=n=>tr(`ఇంకా ${n} మంది కావాలి`,`अ�
 const kmKey=km=>km<1?'km0':'km'+Math.min(10,Math.round(km));
 const kmText=km=>(km<1?'< 1':Math.round(km))+' '+tr('కి.మీ.','कि.मी.','km');
 const phoneText=p=>`+91 ${p.slice(0,5)} ${p.slice(5)}`;
-const validPhone=p=>/^[6-9]\d{9}$/.test(p)&&!/^(\d)\1{9}$/.test(p);
 const payQuestion=()=>tr('ఒక్కొక్కరికి రోజు కూలి?','एक का दिन का मेहनताना?','One day’s pay per person?');
 const validPayDraft=()=>/^\d{1,5}$/.test(payDraft)&&Number(payDraft)>0;
 const payKeys=(n,prefix='w')=>PAY.includes(n)?[prefix+n]:['dailyPay',...Array.from(String(n),d=>'d'+d)];
@@ -304,25 +352,25 @@ const payPrompts=(n,prefix,target)=>payKeys(n,prefix).map(k=>[k,target]);
 function prompts(){
   const j=jobs[idx];
   switch(page){
-    case 'start':return [['free','#free'],['worker',sel('worker')],['employer',sel('employer')],...(acceptedWork().length?[['myWork',sel('myWork')]]:[]),...(posts.length?[['mine',sel('mine')]]:[]),['assist','#help']];
+    case 'profile':return [['yourName','#fullName'],['yourNumber','#mobileNumber'],['saveDetails',sel('saveProfile')]];
+    case 'start':return [['free','#free'],['worker',sel('find')],['employer',sel('post')],...(acceptedWork().length?[['myWork',sel('myWork')]]:[]),...(posts.length?[['mine',sel('mine')]]:[]),['editDetails',sel('editProfile')],['assist','#help']];
     case 'trade':return [['jobs'+role],...WORK.map(k=>[k,sel(k)]),...(role==='W'?[['all',sel('all')]]:[])];
     case 'howMany':return [[work],['number'],...PEOPLE.map(n=>['n'+n,sel('n'+n)])];
     case 'salary':return [['n'+people],['rate'],['customPay',sel('customPay')],...PAY.map(n=>['each'+n,sel('pay'+n)])];
     case 'amount':return [['enterPay','#amount'],...(validPayDraft()?payPrompts(Number(payDraft),'each','#amount'):[])];
     case 'when':return [['when'],['today',sel('today')],['tomorrow',sel('tomorrow')]];
     case 'place':return [['where'+role,sel('locate')]];
-    case 'phone':return [['phone','#dial']];
     case 'review':return [[work,sel('hearJob')],['n'+people,sel('hearJob')],[when,sel('hearJob')],...payPrompts(pay,'each',sel('hearPay')),['customPay',sel('customPay')],['come',sel('hearPlace')],['consent',sel('hearPhone')],['post',sel('send')],['edit',sel('edit')]];
     case 'jobs':return j?[[j.work,sel('hearJob')],['n'+j.people,sel('hearJob')],[j.when,sel('hearJob')],[kmKey(j.km),sel('hearPlace')],...payPrompts(j.pay,'w',sel('hearPay')),['call',sel('call')],['first',sel('call')],['accept',sel('accept')],['dir',sel('dir')],['safe',sel('hearSafe')],...(jobs.length>1?[['nextjob',sel('nextjob')]]:[]),['report',sel('report')]]:[['none']];
-    case 'acceptAsk':return [[j.work],[j.when],...payPrompts(j.pay),['agree',sel('confirmAccept')]];
+    case 'acceptAsk':return [['share','.identity'],[j.work],[j.when],...payPrompts(j.pay),['agree',sel('confirmAccept')]];
     case 'accepted':case 'myWork':return [[page],...acceptedWork().flatMap(p=>{
       const item=`[data-id="${safeId(p.id)}"]`;
       return [...receiptKeys(p).map(k=>[k,sel('hearReceipt')+item]),['dir',sel('receiptMap')+item],[p.paid?'paid':'gotPaid',sel('payment')+item]];
     })];
     case 'reportAsk':return [['report',sel('confirmReport')]];
     case 'live':return [['live'],['stop',sel('close')]];
-    case 'mine':return [['mine'],...mineJobs.flatMap(m=>mineKeys(m).map(k=>[k,`${sel('hearMine')}[data-id="${safeId(m.id)}"]`])),...(mineJobs.some(m=>m.status==='open')?[['stop',sel('close')]]:[])];
-    case 'help':return [...(role!=='E'?[['helpW'],['accept']]:[]),...(role!=='W'?[['helpE']]:[]),...(help?[['helpCall',sel('helpcall')]]:[])];
+    case 'mine':return [['mine'],...mineJobs.flatMap(m=>mineKeys(m).map(k=>[k,`${sel('hearMine')}[data-id="${safeId(m.id)}"]`])),...(mineJobs.some(m=>m.contacts.length)?[['contacts',sel('callWorker')]]:[]),...(mineJobs.some(m=>m.status==='open')?[['stop',sel('close')]]:[])];
+    case 'help':return [...(!profile?[['yourName'],['yourNumber'],['saveDetails']]:role!=='E'?[['helpW'],['share'],['accept']]:[]),...(profile&&role!=='W'?[['helpE']]:[]),...(help?[['helpCall',sel('helpcall')]]:[])];
     default:return [[page]];
   }
 }
@@ -397,7 +445,8 @@ async function speak(items=prompts(),target=null){
 function prefetch(){
   if(navigator.connection?.saveData)return;
   const keys=[...prompts().map(([key])=>key),'waitload','neterr'];
-  if(page==='phone'||page==='amount')keys.push('d0','d1','d2','d3','d4','d5','d6','d7','d8','d9');
+  if(page==='amount')keys.push('d0','d1','d2','d3','d4','d5','d6','d7','d8','d9');
+  if(page==='profile')keys.push('badname','badphone','storage');
   if(page==='accepted'||page==='myWork')keys.push('paid','gotPaid');
   for(const key of keys)clip(full(key)).catch(()=>{});
 }
@@ -414,7 +463,11 @@ function showError(text){
 const problems={
   neterr:['ఇంటర్నెట్ లేదు. మళ్ళీ ప్రయత్నించండి.','इंटरनेट नहीं है। फिर से कोशिश करें।','No internet. Please try again.'],
   noloc:['లొకేషన్ ఆన్ చేసి మళ్ళీ పిన్ నొక్కండి.','लोकेशन चालू करके फिर से पिन दबाएँ।','Turn on location and tap the pin again.'],
-  badphone:['ఈ నంబరు సరిగ్గా లేదు.','यह नंबर सही नहीं है।','That number is not right.'],
+  badname:['మీ పేరు అక్షరాలతో రాయండి.','अपना नाम अक्षरों में लिखें।','Enter your name using letters.'],
+  badphone:['పది అంకెల మొబైల్ నంబరు ఇవ్వండి.','दस अंकों का मोबाइल नंबर लिखें।','Enter a valid 10-digit Indian mobile number.'],
+  storage:['ఇక్కడ వివరాలు దాచలేకపోయాం. ఫోన్‌లో ఖాళీ చూసి మళ్ళీ ప్రయత్నించండి.','जानकारी सेव नहीं हुई। फ़ोन में जगह देखकर फिर कोशिश करें।','Could not save here. Allow site storage and check free space, then try again.'],
+  unavailable:['ఈ నంబరుతో ఈ పని తీసుకోలేరు. వేరే పని చూడండి.','इस नंबर से यह काम नहीं ले सकते। दूसरा काम देखें।','This number cannot take this work. Try another job.'],
+  unconfirmed:['పని ఖాయం అయిందో లేదో తెలియలేదు. ఇంటర్నెట్ వచ్చాక మీ పనులు చూడండి.','काम पक्का हुआ या नहीं पता नहीं चला। इंटरनेट आने पर अपने काम देखें।','Could not confirm. Reconnect and check your saved work before trying again.'],
   badpay:['₹1 నుంచి ₹99,999 వరకు పూర్తి రూపాయలు ఇవ్వండి.','₹1 से ₹99,999 तक पूरे रुपये लिखें।','Enter ₹1 to ₹99,999 in whole rupees.'],
   gone:['ఈ పనికి మనుషులు దొరికేశారు.','इस काम के लिए लोग मिल गए हैं।','This work is already filled.'],
   limit:['ఈ రోజు చాలా సార్లు ప్రయత్నించారు. రేపు మళ్ళీ ప్రయత్నించండి.','आज बहुत बार कोशिश हो गई। कल फिर कोशिश करें।','Too many tries today. Please try again tomorrow.'],
@@ -427,13 +480,19 @@ function fail(error){
   speak([[key,'#error']]);
   showError(problems[key][lang]);
 }
-const problem=code=>Object.assign(new Error(code),{code});
 async function api(path,body){
-  let response;
+  let response,data;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),20000);
   try{
-    response=await fetch('/api/'+path,body===undefined?{headers:{accept:'application/json'}}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
-  }catch{throw problem('neterr')}
-  const data=await response.json().catch(()=>({}));
+    const options=body===undefined?{headers:{accept:'application/json'}}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)};
+    response=await fetch('/api/'+path,{...options,signal:controller.signal});
+    data=await response.json();
+  }catch(e){
+    if(e.name==='AbortError'||e instanceof TypeError||e instanceof SyntaxError)throw problem('neterr');
+    throw e;
+  }finally{clearTimeout(timer)}
+  if(!data||typeof data!=='object')throw problem('oops');
   if(!response.ok)throw problem(data.error||'oops');
   return data;
 }
@@ -459,15 +518,11 @@ async function task(fn){
   busy=false;
   $('status').hidden=true;
   $('choices').removeAttribute('aria-busy');
-  next?.();
+  if(!syncProfile()&&!checkDay())next?.();
 }
 
 function row(action,picture,body,extra=''){
   return button(action,'',art(picture)+`<span>${body}</span>`+svg('speaker'),extra);
-}
-function roleButton(worker){
-  const label=worker?tr('నాకు పని కావాలి','मुझे काम चाहिए','I want work'):tr('పనికి మనుషులు కావాలి','मुझे लोग चाहिए','I need workers');
-  return button(worker?'worker':'employer','choice '+(worker?'peach':'aqua'),art(worker?'worker':'pair')+`<span>${label}</span>`+svg('next','next'));
 }
 function price(n){
   return button('pay'+n,'price',`<span aria-hidden="true" class="notes">${BILLS[n].map(k=>`<span class="note n${k}">₹${k}</span>`).join('')}</span><b>${money(n)}</b>`);
@@ -494,12 +549,26 @@ function callButton(j){
   const number=revealed[j.id];
   return button('call','yes call',svg('phone')+(number?`<span class="num">${phoneText(number)}</span>`:tr('ఫోన్','फ़ोन करें','Call')));
 }
+function contactButtons(job){
+  return job.contacts.map((c,i)=>button('callWorker','contact',svg('phone')+
+    `<span>${tr('ఫోన్','फ़ोन करें','Call')} · <bdi>${text(c.name)}</bdi><small>${phoneText(c.phone)}</small></span>`,
+    ` data-id="${safeId(job.id)}" data-index="${i}"`)).join('');
+}
 function view(){
   if(page==='jobs'&&!jobs.length)page='none';
   idx=Math.min(idx,Math.max(0,jobs.length-1));
   switch(page){
-    case 'start':return [tr('మీకు ఏం కావాలి?','आपको क्या चाहिए?','What do you need?'),
-      roleButton(true)+roleButton(false)+(acceptedWork().length?button('myWork','wide aqua',svg('tick')+myWorkLabel()):'')+(posts.length?button('mine','wide',svg('pictures')+tr('నేను పెట్టిన పనులు','मेरे डाले काम','My posted work')):'')];
+    case 'profile':return [tr('మీ వివరాలు','आपकी जानकारी','Your details'),
+      `<label class="field">${art('one')}${tr('మీ పేరు','आपका नाम','Your name')}<input id="fullName" type="text" autocomplete="name" maxlength="60" enterkeyhint="next" dir="auto" required></label>`+
+      `<label class="field">${art('mobile')}${tr('మొబైల్ నంబరు','मोबाइल नंबर','Mobile number')}<input id="mobileNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" enterkeyhint="done" placeholder="+91" required></label>`+
+      `<p class="hint">${tr('ఈ పరికరంలోనే దాచుతాం. దీన్ని వాడేవారు మీ పనులు చూడగలరు.','इसी डिवाइस पर सेव होगा। इसे इस्तेमाल करने वाले आपके काम देख सकते हैं।','Saved on this device. Anyone using it can see your work.')}</p>`+
+      button('saveProfile','yes wide',svg('tick')+tr('దాచండి','सेव करें','Save'))];
+    case 'start':return [tr('నమస్తే','नमस्ते','Hello')+', '+profile.name,
+      button('find','choice peach',art('worker')+`<span>${tr('పని వెతకండి','काम खोजें','Find work')}</span>`+svg('next','next'))+
+      button('post','choice aqua',art('pair')+`<span>${tr('పని పెట్టండి','काम दें','Post work')}</span>`+svg('next','next'))+
+      (acceptedWork().length?button('myWork','wide aqua',svg('tick')+myWorkLabel()):'')+
+      (posts.length?button('mine','wide',svg('pictures')+tr('నేను పెట్టిన పనులు','मेरे डाले काम','My posted work')):'')+
+      button('editProfile','editProfile',svg('pencil')+tr('వివరాలు మార్చండి','जानकारी बदलें','Edit details')+' · •••• '+profile.phone.slice(-4))];
     case 'trade':return [role==='W'?tr('మీరు ఏ పని చేస్తారు?','आप कौन सा काम करेंगे?','What work can you do?'):tr('ఏ పని చేయించాలి?','कौन सा काम करवाना है?','Which job needs doing?'),
       `<div class="grid">${WORK.map((k,i)=>button(k,'tile '+tones[i],art(k)+labels[k][lang])).join('')}</div>`+
       (role==='W'?button('all','wide',svg('pictures')+tr('అన్ని పనులు','सभी काम','All work')):'')];
@@ -520,15 +589,13 @@ function view(){
       [tr('పని చోటు','काम की जगह','Where is the work?'),
       button('locate','choice aqua',art('pin')+`<span>${tr('నేను పని చోటులో ఉన్నాను','मैं काम की जगह पर हूँ','I am at the work place')}</span>`+svg('next','next'))+
       `<p class="hint">${tr('పనివాళ్లు ఈ చోటుకు వస్తారు.','कामगार इसी जगह आएँगे।','Workers will come to this place.')}</p>`];
-    case 'phone':return [tr('మీ ఫోన్ నంబరు','आपका फ़ोन नंबर','Your phone number'),
-      `<div class="dial" id="dial" aria-live="polite"></div>`+keypad('phoneok')];
     case 'review':return [tr('అన్నీ సరిగ్గా ఉన్నాయా?','सब सही है?','Is this right?'),
       `<div class="slip">`+
       row('hearJob',work,`<b>${workName(work)} × ${people}</b><small>${dayName(when)} · ${dateOf(when)}</small>`)+
       `<div class="payRow">`+row('hearPay','cash',`<b class="big">${money(pay)}</b><small>${tr('ఒక్కొక్కరికి','हर एक को','each')} · ${tr('మొత్తం','कुल','total')} ${money(pay*people)}</small>`)+
       button('customPay','',svg('pencil')+tr('కూలి మార్చు','रकम बदलें','Edit pay'))+`</div>`+
       row('hearPlace','pin',`<b>${tr('మీరు ఉన్న చోటు','आपकी अभी की जगह','Where you are now')}</b><small>${tr('పనివాళ్లు ఇక్కడికి వస్తారు','कामगार यहाँ आएँगे','Workers come here')}</small>`)+
-      row('hearPhone','mobile',`<b>${phoneText(digits)}</b><small>${tr('ఫోన్ చేసే పనివాళ్లకు మాత్రమే కనిపిస్తుంది','सिर्फ़ फ़ोन करने वाले कामगारों को दिखेगा','Shown only to workers who call')}</small>`)+
+      row('hearPhone','mobile',`<b>${phoneText(profile.phone)}</b><small>${tr('ఫోన్ బొమ్మ నొక్కినవారికి కనిపిస్తుంది','फ़ोन दबाने पर नंबर दिखेगा','Shown to anyone who taps Call')}</small>`)+
       `</div><div class="actions">${button('edit','',svg('arrow')+tr('మార్చు','बदलें','Change'))}${button('send','yes',svg('tick')+tr('పంపు','भेजें','Send'))}</div>`];
     case 'jobs':{
       const j=jobs[idx];
@@ -545,8 +612,9 @@ function view(){
     case 'acceptAsk':{
       const j=jobs[idx];
       return [tr('పని కుదిరిందా?','काम पक्का हो गया?','Agreed with the employer?'),
-        `<div class="end">${art(j.work)}<b>${workName(j.work)} · ${dayName(j.when)} · ${money(j.pay)}</b><p>${tr('మాట్లాడి ఒప్పుకున్నాకే నొక్కండి. మీకు ఒక చోటు.','बात पक्की होने पर ही दबाएँ। आपके लिए एक जगह।','Confirm only after you agree. This saves one place for you.')}</p></div>`+
-        callButton(j)+button('confirmAccept','accept',svg('tick')+tr('అవును, వస్తాను','हाँ, काम पक्का','Yes, I’ll come'))+
+        `<div class="end summary">${art(j.work)}<b>${workName(j.work)} · ${dayName(j.when)} · ${money(j.pay)}</b></div>`+
+        `<div class="identity"><bdi>${text(profile.name)}</bdi><b>${phoneText(profile.phone)}</b><p>${tr('ఒప్పుకుంటే ఈ పని ఇచ్చేవారికి మాత్రమే మీ పేరు, నంబరు పంపుతాం. మీకు ఒక చోటు.','हाँ दबाने पर आपका नाम और नंबर सिर्फ़ इसी काम देने वाले को मिलेगा। आपके लिए एक जगह।','Accept one place and share your name and mobile only with this employer.')}</p></div>`+
+        callButton(j)+button('confirmAccept','accept',svg('tick')+tr('అవును, పంపండి','हाँ, भेजें','Share &amp; accept'))+
         button('return','',svg('arrow')+goBack())];
     }
     case 'accepted':case 'myWork':return [page==='accepted'?tr('మీకు ఒక చోటు ఖాయం','आपकी जगह पक्की है','One place saved for you'):myWorkLabel(),
@@ -565,26 +633,40 @@ function view(){
       (jobs.length?button('return','yes',tr('తరువాత పని','अगला काम','Next job')+svg('next')):'')+homeButton(jobs.length?'':'yes'));
     case 'live':return ending(tr('పని పంపాం','काम भेज दिया','Your work is live'),tr('దగ్గరలోని పనివాళ్లు మీకు ఫోన్ చేస్తారు.','पास के कामगार आपको फ़ोन करेंगे।','Workers nearby will call you.'),'pair',
       button('mine','wide',svg('pictures')+tr('నేను పెట్టిన పనులు','मेरे डाले काम','My posted work'))+
-      button('close','yes',svg('tick')+tr('సరిపడా మనుషులు దొరికారు','पूरे लोग मिल गए','Enough people'),` data-id="${safeId(posts[0]?.id||'')}"`)+homeButton(''));
+      button('close','yes',svg('tick')+tr('సరిపడా మనుషులు దొరికారు','पूरे लोग मिल गए','Enough people'),` data-id="${safeId(postAttempt.keys.id)}"`)+homeButton(''));
     case 'closed':return ending(tr('అయిపోయింది','हो गया','Done'),tr('ఇక ఈ పని ఎవరికీ కనిపించదు.','अब यह काम किसी को नहीं दिखेगा।','Workers will no longer see this work.'),'pair',homeButton());
     case 'mine':return [tr('నేను పెట్టిన పనులు','मेरे डाले काम','My posted work'),
       mineJobs.length?mineJobs.map(m=>`<div class="slip">`+
         row('hearMine',m.work,`<b>${workName(m.work)} × ${m.people}</b><small>${money(m.pay)} · ${dayName(m.when)} · ${Number(m.calls)} ${Number(m.calls)===1?tr('ఫోన్','फ़ोन','call'):tr('ఫోన్లు','फ़ोन','calls')}</small>`,` data-id="${safeId(m.id)}"`)+
         `<p class="pill placed">${svg('tick')} ${Number(m.accepted)}/${Number(m.people)} ${tr('ఒప్పుకున్నారు','ने हाँ कहा','accepted')}${m.status==='open'?' · '+placesLeft(m.people-m.accepted):''}</p>`+
+        contactButtons(m)+
         (m.status==='open'?button('close','yes',svg('tick')+tr('సరిపడా మనుషులు దొరికారు','पूरे लोग मिल गए','Enough people'),` data-id="${safeId(m.id)}"`):
         `<p class="pill">${m.status==='filled'?tr('అయిపోయింది','पूरा हुआ','Filled'):tr('తీసేశాం','हटाया गया','Removed')}</p>`)+`</div>`).join('')+
         button('mine','wide',svg('again')+tr('మళ్ళీ చూడు','फिर देखें','Refresh')):
         `<div class="end">${art('pair')}<p>${tr('ఇప్పుడు ఏ పనీ లేదు.','अभी कोई काम नहीं है।','Nothing posted right now.')}</p></div>`+homeButton()];
     case 'help':return [tr('సహాయం','मदद','Help'),
-      `<div class="end">${art('helper')}<p>${role!=='E'?tr('పని బొమ్మ ఎంచుకోండి. లొకేషన్ ఇవ్వండి. ఫోన్ చేసి పని కుదిరాక టిక్కు నొక్కండి.','काम की तस्वीर चुनें। लोकेशन दें। फ़ोन पर काम तय होने पर सही का निशान दबाएँ।','Pick your work. Share your location. Call the employer. If you agree, tap the tick to accept.'):''}`+
-      `${role===''?'<br>':''}${role!=='W'?tr('పని, మనుషులు, కూలి ఎంచుకోండి. చోటు, నంబరు ఇవ్వండి. పనివాళ్లు ఫోన్ చేస్తారు.','काम, लोग और मज़दूरी चुनें। जगह और नंबर दें। कामगार फ़ोन करेंगे।','Pick the work, people and pay. Share the place and number. Workers call you.'):''}</p></div>`+
+      `<div class="end">${art('helper')}<p>${!profile?tr('మీ పేరు, మొబైల్ నంబరు రాసి ఆకుపచ్చ టిక్కు నొక్కండి.','अपना नाम और मोबाइल नंबर लिखें और हरा निशान दबाएँ।','Enter your name and mobile number and tap the green tick.'):role!=='E'?tr('పని బొమ్మ ఎంచుకోండి. లొకేషన్ ఇవ్వండి. ఫోన్ చేసి పని కుదిరాక టిక్కు నొక్కండి. మీ పేరు, నంబరు పని ఇచ్చేవారికి పంపుతాం.','काम की तस्वीर चुनें। लोकेशन दें। फ़ोन पर काम तय होने पर सही का निशान दबाएँ। आपका नाम और नंबर काम देने वाले को मिलेगा।','Pick your work. Share your location. Call the employer. If you agree, tap the tick to accept and share your name and number.'):''}`+
+      `${profile&&role===''?'<br>':''}${profile&&role!=='W'?tr('పని, మనుషులు, కూలి ఎంచుకోండి. చోటు, నంబరు ఇవ్వండి. పనివాళ్లు ఫోన్ చేస్తారు.','काम, लोग और मज़दूरी चुनें। जगह और नंबर दें। कामगार फ़ोन करेंगे।','Pick the work, people and pay. Share the place and number. Workers call you.'):''}</p></div>`+
       (help?button('helpcall','yes',svg('phone')+tr('సహాయకుడికి ఫోన్','सहायक को फ़ोन करें','Call a helper')):'')+button('return','',svg('arrow')+goBack())];
   }
   return ['',''];
 }
-function updateDial(){
-  const shown=digits.padEnd(10,'·');
-  if($('dial'))$('dial').innerHTML=`<span>+91</span>${shown.slice(0,5)} ${shown.slice(5)}`;
+function saveProfile(){
+  const name=$('fullName').value.normalize('NFC').trim().replace(/\s+/g,' ');
+  const phone=mobile($('mobileNumber').value);
+  if(!validName(name)){$('fullName').focus();return fail(problem('badname'))}
+  if(!phone){$('mobileNumber').focus();return fail(problem('badphone'))}
+  try{
+    store.set('profile',{name,phone});
+    if(store.get('phone',null)!==null)localStorage.removeItem('adda.phone');
+  }catch(e){
+    if(e instanceof DOMException)return fail(problem('storage'));
+    return fail(e);
+  }
+  profile={name,phone};
+  first=false;
+  reset();
+  restorePending();
 }
 function showTotal(){
   if($('payTotal'))$('payTotal').textContent=validPayDraft()?`${money(payDraft)} × ${people} = ${money(Number(payDraft)*people)}`:'';
@@ -613,7 +695,7 @@ function render(focus=true){
   $('back').hidden=visited.length===0;
   $('back').innerHTML=svg('arrow');
   $('back').setAttribute('aria-label',goBack());
-  $('home').hidden=page==='start';
+  $('home').hidden=page==='start'||!profile;
   $('home').innerHTML=svg('house');
   $('home').setAttribute('aria-label',homeLabel());
   $('help').innerHTML=svg('phone')+tr('సహాయం కావాలి','मदद चाहिए','I need help');
@@ -621,7 +703,13 @@ function render(focus=true){
   const [question,body]=view();
   $('question').textContent=question;
   $('choices').innerHTML=body;
-  updateDial();
+  if(page==='profile'){
+    draft??=profile?{...profile}:{name:'',phone:mobile(store.get('phone',''))};
+    $('fullName').value=draft.name;
+    $('mobileNumber').value=draft.phone;
+    $('fullName').oninput=e=>{draft.name=e.target.value;$('error').hidden=true};
+    $('mobileNumber').oninput=e=>{draft.phone=e.target.value;$('error').hidden=true};
+  }
   if(page==='amount'){
     $('amount').value=payDraft;
     $('amount').oninput=e=>readAmount(e.data,e.target);
@@ -629,6 +717,7 @@ function render(focus=true){
   }
   if(focus){window.scrollTo(0,0);($('amount')||$('question')).focus({preventScroll:true})}
   prefetch();
+  if(unreadable.size)showError(problems.storage[lang]);
 }
 const snapshot=()=>({page,role,work,people,when,idx});
 function go(next,update={},how='push'){
@@ -644,17 +733,35 @@ addEventListener('popstate',()=>{
   if(busy){history.pushState({adda:visited.length},'');return}
   if(!visited.length)return;
   if(page==='amount')payDraft=String(pay||'');
+  if(page==='profile')draft=null;
+  if(page==='mine')mineJobs=[];
   ({page,role,work,people,when,idx}=visited.pop());
   render();speak();
 });
 function reset(){
-  visited=[];role='';work='paint';people=1;pay=0;payDraft='';when='today';idx=0;jobs=[];page='start';
+  visited=[];role='';work='paint';people=1;pay=0;payDraft='';when='today';idx=0;
+  draft=null;postAttempt=null;loc=null;jobs=[];mineJobs=[];revealed={};posts=savedPosts();
+  page=profile?'start':'profile';
   render();speak();
+}
+function syncProfile(){
+  const saved=savedProfile();
+  if(saved?.name===profile?.name&&saved?.phone===profile?.phone)return false;
+  profile=saved;
+  reset();
+  return true;
+}
+function checkDay(){
+  if(currentDay===indiaDay())return false;
+  currentDay=indiaDay();
+  reset();
+  try{expireJobs()}catch(e){fail(e)}
+  return true;
 }
 async function nearby(){
   const {jobs:list}=await api('jobs?'+new URLSearchParams({lat:loc.lat,lon:loc.lon,work}));
-  const taken=acceptedWork();
-  return list.filter(j=>labels[j.work]&&!taken.some(p=>p.id===j.id));
+  const own=new Set([...acceptedWork(),...savedPosts()].map(p=>p.id));
+  return list.filter(j=>WORK.includes(j.work)&&!own.has(j.id));
 }
 const findJobs=how=>task(async()=>{
   loc=await locate();
@@ -672,40 +779,66 @@ async function refreshJobs(){
   const current=jobs[idx];
   refreshing=true;
   try{
+    const pendingPlace=places().find(p=>p.id===current.id&&!p.work);
+    if(pendingPlace&&!restoring&&!checked.has(pendingPlace.key))await recoverPlace(pendingPlace);
+    if(busy||restoring||jobs[idx]!==current||!['jobs','acceptAsk'].includes(page))return;
+    if(acceptedWork().some(p=>p.id===current.id))return showAccepted();
     const list=await nearby();
     if(busy||jobs[idx]!==current||!['jobs','acceptAsk'].includes(page))return;
     const next=list.findIndex(j=>j.id===current.id);
+    if(next<0&&acceptedWork().some(p=>p.id===current.id))return showAccepted();
     if(next<0)return noLongerOpen();
     const changed=next!==idx||list.length!==jobs.length||list[next].people!==current.people||list[next].when!==current.when;
     jobs=list;idx=next;
     if(changed)render(false);
     else $('error').hidden=true;
   }catch(e){
-    if(!busy&&jobs[idx]===current&&['jobs','acceptAsk'].includes(page))showError(problems.neterr[lang]);
+    if(!busy&&jobs[idx]===current&&['jobs','acceptAsk'].includes(page)){
+      const key=Object.hasOwn(problems,e.code)?e.code:'oops';
+      showError(problems[key][lang]);
+    }
   }finally{refreshing=false}
 }
 const employerPlace=()=>task(async()=>{
   loc=await locate();
-  return ()=>go('phone');
+  return ()=>go('review');
 });
-function checkPhone(){
-  if(!validPhone(digits))return fail(problem('badphone'));
-  store.set('phone',digits);
-  go('review');
+function savePosts(list){
+  store.set('mine',list);
+  posts=list;
 }
 const postJob=()=>task(async()=>{
   if(!loc)throw problem('noloc');
-  const posted=await api('jobs',{work,people,pay,when,lat:loc.lat,lon:loc.lon,phone:digits,lang:languages[lang],consent:true});
-  posts=[{id:posted.id,token:posted.token},...posts].slice(0,10);
-  store.set('mine',posts);
+  const job={work,people,pay,when,lat:loc.lat,lon:loc.lon,phone:profile.phone};
+  const signature=JSON.stringify(job);
+  if(postAttempt?.signature!==signature)postAttempt={signature,keys:{id:crypto.randomUUID(),token:crypto.randomUUID()}};
+  const {keys}=postAttempt;
+  const otherPosts=()=>savedPosts().filter(p=>p.id!==keys.id);
+  if(otherPosts().length>=10)await loadMine();
+  const previous=otherPosts();
+  if(previous.length>=10)throw problem('limit');
+  // Do not publish a phone number unless the device already holds the key to close the job.
+  savePosts([{...keys,day:jobDay(when)},...previous]);
+  try{
+    const posted=await api('jobs',{...job,...keys,lang:languages[lang],consent:true});
+    if(posted.id!==keys.id||posted.token!==keys.token)throw problem('unconfirmed');
+  }catch(e){
+    if(!['bad','badphone','badpay','consent','where','limit'].includes(e.code))throw problem('unconfirmed');
+    savePosts(otherPosts());
+    throw e;
+  }
   return ()=>go('live',{},'root');
 });
-function dial(phone){location.href='tel:+91'+phone}
+function dial(phone){
+  if(!validPhone(phone))return fail(problem('badphone'));
+  location.href='tel:+91'+phone;
+}
 function callJob(){
   const j=jobs[idx];
   task(async()=>{
     try{
       const {phone}=await api(`jobs/${safeId(j.id)}/call`,{});
+      if(!validPhone(phone))throw problem('badphone');
       return ()=>{revealed[j.id]=phone;render(false);dial(phone)};
     }catch(e){
       if(e.code!=='gone')throw e;
@@ -713,23 +846,69 @@ function callJob(){
     }
   });
 }
+function showAccepted(){
+  revealed={};jobs=[];loc=null;
+  go('accepted',{idx:0},'root');
+}
+function discardPending(place){
+  const all=places();
+  const keep=all.filter(p=>p.id!==place.id||p.key!==place.key||p.work);
+  if(keep.length!==all.length)store.set('places',keep);
+}
+function keepReceipt(place,{day,work,pay,lat,lon}){
+  if(!day||!WORK.includes(work)||!Number.isInteger(pay)||!Number.isFinite(lat)||!Number.isFinite(lon))throw problem('oops');
+  const current=places().find(p=>p.id===place.id);
+  if(current?.key!==place.key)throw problem('storage');
+  if(!current.work)savePlace({id:place.id,key:place.key,day,work,pay,lat,lon});
+}
+// A lookup can race a submission in another tab. A miss must never erase its retry key.
+const checked=new Set();
+async function recoverPlace(place){
+  try{
+    const receipt=await api(`jobs/${safeId(place.id)}/receipt`,{worker:place.key});
+    keepReceipt(place,receipt);
+    return true;
+  }catch(e){
+    if(e.code!=='notfound')throw e;
+    checked.add(place.key);
+    return false;
+  }
+}
+let restoring=false;
+async function restorePending(){
+  if(!profile||busy||restoring||!navigator.onLine)return;
+  restoring=true;
+  try{
+    for(const place of places().filter(p=>!p.work)){
+      if(!await recoverPlace(place)||busy)continue;
+      if(['jobs','acceptAsk'].includes(page)&&jobs[idx]?.id===place.id)showAccepted();
+      else if(['start','myWork','accepted'].includes(page))render(false);
+    }
+  }catch(e){if(!busy)fail(e)}
+  finally{restoring=false}
+}
 function acceptJob(){
   const j=jobs[idx];
   task(async()=>{
     // Save the retry key before sending: a lost response must not cost a second place.
     let place=places().find(p=>p.id===j.id);
-    if(!place){
-      place={id:j.id,key:crypto.randomUUID(),day:indiaDay(1)};
-      savePlace(place);
-    }
+    if(place&&(place.work||await recoverPlace(place)))return showAccepted;
+    place={id:j.id,key:place?.key||crypto.randomUUID(),day:jobDay(j.when)};
+    checked.delete(place.key);
+    savePlace(place);
     try{
-      const receipt=await api(`jobs/${safeId(j.id)}/accept`,{worker:place.key,agreed:true});
-      if(receipt.ok!==true||!receipt.day)throw problem('oops');
-      savePlace({...place,day:receipt.day,work:j.work,pay:j.pay,lat:j.lat,lon:j.lon});
-      return ()=>{delete revealed[j.id];jobs=[];go('accepted',{idx:0},'root')};
+      const receipt=await api(`jobs/${safeId(j.id)}/accept`,{worker:place.key,agreed:true,share:true,name:profile.name,phone:profile.phone});
+      if(receipt.ok!==true)throw problem('oops');
+      keepReceipt(place,{...j,day:receipt.day});
+      return showAccepted;
     }catch(e){
-      if(e.code!=='gone')throw e;
-      return noLongerOpen;
+      if(e.code==='neterr'||e.code==='oops'){
+        if(navigator.onLine&&await recoverPlace(place))return showAccepted;
+        throw problem('unconfirmed');
+      }
+      if(e.code!=='storage')discardPending(place);
+      if(e.code==='gone')return noLongerOpen;
+      throw e;
     }
   });
 }
@@ -761,11 +940,21 @@ const closeJob=id=>task(async()=>{
     render(false);speak(['closed']);
   };
 });
+async function loadMine(){
+  const items=savedPosts();
+  if(unreadable.has('mine'))throw problem('storage');
+  const {jobs:list}=await api('mine',{items:items.map(({id,token})=>({id,token}))});
+  if(!Array.isArray(list))throw problem('oops');
+  // Only legacy keys lack an expiry day. A newly saved key may still be in flight.
+  const expired=items.filter(p=>!p.day&&!list.some(j=>j.id===p.id));
+  if(expired.length)savePosts(savedPosts().filter(p=>!expired.some(old=>old.id===p.id)));
+  return list.filter(j=>WORK.includes(j.work)&&j.when!=='past').map(j=>({
+    ...j,contacts:(j.contacts||[]).filter(c=>validName(c.name)&&validPhone(c.phone))
+  }));
+}
 const openMine=()=>task(async()=>{
-  const {jobs:list}=await api('mine',{items:posts});
-  posts=posts.filter(p=>list.some(j=>j.id===p.id));
-  store.set('mine',posts);
-  return ()=>{mineJobs=list.filter(j=>labels[j.work]&&j.when!=='past');go('mine',{},page==='start'?'push':'replace')};
+  const list=await loadMine();
+  return ()=>{mineJobs=list;go('mine',{},page==='start'?'push':'replace')};
 });
 function hear(action,b){
   if(page==='jobs'){
@@ -784,26 +973,19 @@ function hear(action,b){
 }
 function press(action,b){
   $('error').hidden=true;
-  if(page==='amount'){
-    const field=$('amount');
-    const digit=action==='erase'?'':action[1];
-    let start=field.selectionStart;
-    const end=field.selectionEnd;
-    if(!digit&&start===end)start=Math.max(0,start-1);
-    field.setRangeText(digit,start,end,'end');
-    field.focus({preventScroll:true});
-    return readAmount(digit,b);
-  }
-  if(/^d\d$/.test(action)){
-    if(digits.length<10)digits+=action[1];
-    updateDial();speak([action],b);
-  }else if(action==='erase'){
-    digits=digits.slice(0,-1);updateDial();
-  }
+  const field=$('amount');
+  const digit=action==='erase'?'':action[1];
+  let start=field.selectionStart;
+  const end=field.selectionEnd;
+  if(!digit&&start===end)start=Math.max(0,start-1);
+  field.setRangeText(digit,start,end,'end');
+  field.focus({preventScroll:true});
+  readAmount(digit,b);
 }
 $('langs').onclick=e=>{
-  const b=e.target.closest('button');if(!b)return;
-  lang=Number(b.dataset.lang);first=false;store.set('lang',languages[lang]);render();speak();
+  const b=e.target.closest('button');if(!b||busy)return;
+  lang=Number(b.dataset.lang);first=false;render();speak();
+  try{store.set('lang',languages[lang])}catch(error){fail(error)}
 };
 $('sound').onclick=()=>{
   if(source||pending){halt();return}
@@ -814,11 +996,13 @@ $('home').onclick=()=>{if(!busy)reset()};
 $('back').onclick=()=>{if(!busy)back()};
 $('help').onclick=()=>{if(!busy){first=false;go('help')}};
 $('choices').onclick=e=>{
-  const b=e.target.closest('button');if(!b||busy)return;
+  const b=e.target.closest('button');if(!b||busy||syncProfile()||checkDay())return;
   first=false;
   const a=b.dataset.action;
-  if(e.detail>0&&['call','send','close','confirmReport','confirmAccept','payment'].includes(a)&&performance.now()-openedAt<650){speak();return}
-  if(a==='worker'||a==='employer')go('trade',{role:a==='worker'?'W':'E'});
+  if(e.detail>0&&['call','callWorker','send','close','confirmReport','confirmAccept','payment'].includes(a)&&performance.now()-openedAt<650){speak();return}
+  if(a==='saveProfile')saveProfile();
+  else if(a==='editProfile'){draft=null;go('profile')}
+  else if(a==='find'||a==='post')go('trade',{role:a==='find'?'W':'E'});
   else if(WORK.includes(a)||a==='all')go(role==='W'?'place':'howMany',{work:a==='all'?'':a});
   else if(/^n\d+$/.test(a))go('salary',{people:Number(a.slice(1))});
   else if(/^pay\d+$/.test(a)){pay=Number(a.slice(3));go('when')}
@@ -828,10 +1012,10 @@ $('choices').onclick=e=>{
   else if(a==='locate')role==='W'?findJobs('push'):employerPlace();
   else if(a==='again')findJobs('replace');
   else if(/^d\d$/.test(a)||a==='erase')press(a,b);
-  else if(a==='phoneok')checkPhone();
   else if(a==='send')postJob();
   else if(a==='edit'||a==='return')back();
   else if(a==='call')callJob();
+  else if(a==='callWorker')dial(mineJobs.find(j=>j.id===b.dataset.id)?.contacts[b.dataset.index]?.phone);
   else if(a==='accept')go('acceptAsk');
   else if(a==='confirmAccept')acceptJob();
   else if(a==='myWork')go('myWork');
@@ -851,29 +1035,35 @@ $('choices').onclick=e=>{
   else if(a.startsWith('hear'))speak(hear(a,b),b);
 };
 document.addEventListener('keydown',e=>{
-  if(busy||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(page==='amount'&&e.target===$('amount')&&e.key==='Enter'){e.preventDefault();checkAmount();return}
-  if(page!=='phone')return;
-  if(/^\d$/.test(e.key))press('d'+e.key,document.querySelector(sel('d'+e.key)));
-  else if(e.key==='Backspace')press('erase');
-  else if(e.key==='Enter'&&(e.target.tagName!=='BUTTON'||digits.length===10&&/^d\d$/.test(e.target.dataset.action||'')))checkPhone();
+  if(busy||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.key!=='Enter')return;
+  if(page==='amount'&&e.target===$('amount'))checkAmount();
+  else if(page==='profile'&&e.target===$('fullName'))$('mobileNumber').focus();
+  else if(page==='profile'&&e.target===$('mobileNumber'))saveProfile();
   else return;
   e.preventDefault();
 });
-setInterval(refreshJobs,15000);
+setInterval(()=>{if(!busy&&!document.hidden&&!checkDay())refreshJobs()},15000);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)return halt();
+  if(busy||syncProfile()||checkDay())return;
+  restorePending();
   if(page==='mine')openMine();
   else refreshJobs();
 });
+addEventListener('online',restorePending);
 addEventListener('storage',e=>{
-  if(e.key!=='adda.places'||busy)return;
+  if(busy)return;
+  if(e.key===null||e.key==='adda.profile'){syncProfile();return}
+  if(e.key==='adda.mine')posts=savedPosts();
+  else if(e.key!=='adda.places')return;
   if(page==='start'||page==='accepted'||page==='myWork')render(false);
   else refreshJobs();
 });
 render(false);
-api('config').then(c=>{help=c.help||'';if(page==='help')render(false)}).catch(()=>{});
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+try{expireJobs()}catch(e){fail(e)}
+restorePending();
+api('config').then(c=>{help=c.help||'';if(page==='help')render(false)}).catch(e=>console.warn('Help unavailable',e.code));
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(e=>console.warn('Offline setup unavailable',e.name)));
 </script>
 </body>
 </html>
