@@ -2,8 +2,10 @@
 
 **Free daily work near you.** Adda Relay connects daily-wage workers who wait at a
 morning labour point (an *adda* or *naka*) with people who need workers for a day.
-It is built for people who cannot read: every screen has pictures and a spoken
-prompt in **Telugu, Hindi and English**, and every choice is one big button.
+Every screen has pictures, large buttons and optional voice guidance in
+**Telugu, Hindi and English**. The app is silent by default. Tap **Listen** to
+hear the current screen or message, or tap a row with a speaker to hear that
+detail. Tap **Stop audio** to stop. Listening once does not turn on autoplay.
 
 * One local profile, no OTP, no app store, no fees, no ads, no commission.
 * Works in any phone browser and on a computer. Can be added to the home screen.

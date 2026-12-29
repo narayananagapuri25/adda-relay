@@ -29,7 +29,6 @@ header{justify-content:space-between}
 #free{font-size:.82rem;color:#075540;background:#d7f3ec;padding:4px 11px;border-radius:10px;font-weight:750}
 .langs button{flex:1;font-size:1rem;min-height:50px;gap:5px;padding:6px 3px;border-radius:14px}
 .langs button[aria-pressed=true],.yes{background:var(--jade);border-color:var(--jade);color:white}
-.langs svg{width:22px}
 .tools{align-items:stretch}
 #sound{flex:1;background:var(--yellow);border-color:#ebad1b;font-weight:800;font-size:1.15rem;min-height:58px}
 #sound svg{width:34px;height:34px}
@@ -122,7 +121,7 @@ details{width:min(94%,525px);margin:20px auto;font-weight:500;font-size:.83rem;c
 summary{cursor:pointer;text-align:center;min-height:46px}
 a{color:#075540}
 @media(max-width:560px){html,body{background:var(--cream)}.app{margin:0;border-radius:0;box-shadow:none;min-height:min(100svh,710px);padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));gap:12px}.langs{gap:6px}.choice .art{width:35%}.langs button{font-size:.95rem}.choice{gap:10px}.nums{gap:6px}.price{font-size:1.35rem}.note{font-size:.76rem;min-width:36px}.actions button{gap:5px}}
-@media(max-height:715px),(max-width:355px){.app{gap:8px;padding:9px 10px 12px;min-height:0}.brand{font-size:1rem}#free{font-size:.74rem}.langs button{font-size:.88rem;min-height:46px}.langs svg{width:18px}.tools button,#sound,.foot button{min-height:50px;padding:5px}#sound{font-size:1rem}#back,#home{min-width:48px}h1{font-size:1.22rem}main,#choices,.grid,.prices{gap:8px}.tile{min-height:103px;font-size:1rem}.tile .art{height:64px}.choice{min-height:92px;font-size:1.16rem}.choice .art{max-height:100px}.choice .next{width:20px}.nums .art{height:80px}.nums.more button{min-height:50px;font-size:1.3rem}.price{min-height:72px;font-size:1.2rem;gap:3px}.slip{padding:4px}.slip button{font-size:.99rem;padding:4px;gap:6px;min-height:45px}.slip small{font-size:.79rem}.slip .art{width:41px;height:39px}.big{font-size:1.36rem}.actions button{font-size:1rem;min-height:55px}.actions svg{width:25px;height:25px}.end .art{height:84px}.end{padding:7px}.dial{min-height:52px;font-size:1.45rem}.keys button{min-height:48px;font-size:1.5rem}.safe{min-height:44px;font-size:.9rem}}
+@media(max-height:715px),(max-width:355px){.app{gap:8px;padding:9px 10px 12px;min-height:0}.brand{font-size:1rem}#free{font-size:.74rem}.langs button{font-size:.88rem;min-height:46px}.tools button,#sound,.foot button{min-height:50px;padding:5px}#sound{font-size:1rem}#back,#home{min-width:48px}h1{font-size:1.22rem}main,#choices,.grid,.prices{gap:8px}.tile{min-height:103px;font-size:1rem}.tile .art{height:64px}.choice{min-height:92px;font-size:1.16rem}.choice .art{max-height:100px}.choice .next{width:20px}.nums .art{height:80px}.nums.more button{min-height:50px;font-size:1.3rem}.price{min-height:72px;font-size:1.2rem;gap:3px}.slip{padding:4px}.slip button{font-size:.99rem;padding:4px;gap:6px;min-height:45px}.slip small{font-size:.79rem}.slip .art{width:41px;height:39px}.big{font-size:1.36rem}.actions button{font-size:1rem;min-height:55px}.actions svg{width:25px;height:25px}.end .art{height:84px}.end{padding:7px}.dial{min-height:52px;font-size:1.45rem}.keys button{min-height:48px;font-size:1.5rem}.safe{min-height:44px;font-size:.9rem}}
 @media(max-height:780px){.app{margin-block:0}}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
 </style>
@@ -456,9 +455,10 @@ function audioError(e){
   if(!$('error').hidden)return;
   showError(tr('శబ్దం రావడం లేదు. మళ్ళీ వినండి లేదా సహాయం అడగండి.','आवाज़ नहीं आई। फिर सुनें या मदद लें।','Audio unavailable. Try Listen again or ask for help.'));
 }
-function showError(text){
+function showError(text,voice=''){
   $('error').hidden=false;
   $('error').textContent=text;
+  $('error').dataset.voice=voice;
 }
 const problems={
   neterr:['ఇంటర్నెట్ లేదు. మళ్ళీ ప్రయత్నించండి.','इंटरनेट नहीं है। फिर से कोशिश करें।','No internet. Please try again.'],
@@ -477,8 +477,8 @@ function fail(error){
   const code=error?.code==='where'?'noloc':error?.code;
   const key=Object.hasOwn(problems,code)?code:'oops';
   if(key==='oops')console.error(error);
-  speak([[key,'#error']]);
-  showError(problems[key][lang]);
+  halt();
+  showError(problems[key][lang],key);
 }
 async function api(path,body){
   let response,data;
@@ -512,7 +512,7 @@ async function task(fn){
   $('status').hidden=false;
   $('status').textContent=tr('కొంచెం ఆగండి…','थोड़ा रुकिए…','Please wait…');
   $('choices').setAttribute('aria-busy','true');
-  speak(['waitload']);
+  halt();
   let next;
   try{next=await fn()}catch(e){next=()=>fail(e)}
   busy=false;
@@ -604,7 +604,7 @@ function view(){
         row('hearJob',j.work,`<b>${workName(j.work)}</b><small>${placesLeft(j.people)} · ${dayName(j.when)}</small>`)+
         row('hearPlace','pin',`<b>${kmText(j.km)}</b><small>${tr('మీ నుంచి దూరం','आपसे दूरी','from you')}</small>`)+
         row('hearPay','cash',`<b class="big">${money(j.pay)}</b><small>${tr('ఒక రోజు కూలి','एक दिन की मज़दूरी','for the day')}</small>`)+
-        `</div>`+button('hearSafe','safe',svg('cross')+tr('పని కోసం ఎవరికీ డబ్బులు ఇవ్వకండి','काम के लिए किसी को पैसे न दें','Never pay anyone to get work'))+
+        `</div>`+button('hearSafe','safe',svg('cross')+tr('పని కోసం ఎవరికీ డబ్బులు ఇవ్వకండి','काम के लिए किसी को पैसे न दें','Never pay anyone to get work')+svg('speaker'))+
         `<div class="actions">${button('dir','',svg('map')+mapLabel())}${callButton(j)}</div>`+
         button('accept','accept',svg('tick')+acceptLabel())+
         `<div class="actions">${button('report','no',svg('flag')+tr('మోసం','शिकायत','Report'))}${jobs.length>1?button('nextjob','',tr('తరువాత','अगला','Next')+svg('next')):''}</div>`];
@@ -671,13 +671,12 @@ function saveProfile(){
 function showTotal(){
   if($('payTotal'))$('payTotal').textContent=validPayDraft()?`${money(payDraft)} × ${people} = ${money(Number(payDraft)*people)}`:'';
 }
-function readAmount(digit,b){
+function readAmount(){
+  halt();
   payDraft=$('amount').value;
   $('error').hidden=true;
   showTotal();
   if(payDraft&&!validPayDraft())return fail(problem('badpay'));
-  if(/^\d$/.test(digit))speak(['d'+digit],b);
-  else halt();
 }
 function checkAmount(){
   if(!validPayDraft())return fail(problem('badpay'));
@@ -691,7 +690,7 @@ function render(focus=true){
   document.documentElement.lang=languages[lang];
   $('error').hidden=true;
   $('free').textContent=tr('అందరికీ ఉచితం','सबके लिए मुफ़्त','Free for all');
-  $('langs').innerHTML=['తెలుగు','हिन्दी','English'].map((t,i)=>`<button type="button" lang="${languages[i]}" data-lang="${i}" aria-pressed="${i===lang}">${svg('speaker')}${t}</button>`).join('');
+  $('langs').innerHTML=['తెలుగు','हिन्दी','English'].map((t,i)=>`<button type="button" lang="${languages[i]}" data-lang="${i}" aria-pressed="${i===lang}">${t}</button>`).join('');
   $('back').hidden=visited.length===0;
   $('back').innerHTML=svg('arrow');
   $('back').setAttribute('aria-label',goBack());
@@ -712,19 +711,19 @@ function render(focus=true){
   }
   if(page==='amount'){
     $('amount').value=payDraft;
-    $('amount').oninput=e=>readAmount(e.data,e.target);
+    $('amount').oninput=readAmount;
     showTotal();
   }
   if(focus){window.scrollTo(0,0);($('amount')||$('question')).focus({preventScroll:true})}
   prefetch();
-  if(unreadable.size)showError(problems.storage[lang]);
+  if(unreadable.size)showError(problems.storage[lang],'storage');
 }
 const snapshot=()=>({page,role,work,people,when,idx});
 function go(next,update={},how='push'){
   if(how==='push'){visited.push(snapshot());history.pushState({adda:visited.length},'')}
   if(how==='root')visited=[];
   ({role,work,people,when,idx}={role,work,people,when,idx,...update});
-  page=next;render();speak();
+  page=next;render();
 }
 function back(){
   if(visited.length)history.back();
@@ -736,13 +735,13 @@ addEventListener('popstate',()=>{
   if(page==='profile')draft=null;
   if(page==='mine')mineJobs=[];
   ({page,role,work,people,when,idx}=visited.pop());
-  render();speak();
+  render();
 });
 function reset(){
   visited=[];role='';work='paint';people=1;pay=0;payDraft='';when='today';idx=0;
   draft=null;postAttempt=null;loc=null;jobs=[];mineJobs=[];revealed={};posts=savedPosts();
   page=profile?'start':'profile';
-  render();speak();
+  render();
 }
 function syncProfile(){
   const saved=savedProfile();
@@ -795,7 +794,7 @@ async function refreshJobs(){
   }catch(e){
     if(!busy&&jobs[idx]===current&&['jobs','acceptAsk'].includes(page)){
       const key=Object.hasOwn(problems,e.code)?e.code:'oops';
-      showError(problems[key][lang]);
+      showError(problems[key][lang],key);
     }
   }finally{refreshing=false}
 }
@@ -920,7 +919,6 @@ function markPayment(b){
   render(false);
   const updated=document.querySelector(`${sel('payment')}[data-id="${safeId(place.id)}"]`);
   updated.focus({preventScroll:true});
-  speak([paid?'paid':'gotPaid'],updated);
 }
 function reportJob(){
   const j=jobs[idx];
@@ -937,7 +935,7 @@ const closeJob=id=>task(async()=>{
     if(page!=='mine')return go('closed',{},'root');
     const m=mineJobs.find(x=>x.id===id);
     if(m)m.status='filled';
-    render(false);speak(['closed']);
+    render(false);
   };
 });
 async function loadMine(){
@@ -971,7 +969,7 @@ function hear(action,b){
   }
   return {hearJob:[work,'n'+people,when],hearPay:payKeys(pay,'each'),hearPlace:['come'],hearPhone:['consent']}[action];
 }
-function press(action,b){
+function press(action){
   $('error').hidden=true;
   const field=$('amount');
   const digit=action==='erase'?'':action[1];
@@ -980,15 +978,18 @@ function press(action,b){
   if(!digit&&start===end)start=Math.max(0,start-1);
   field.setRangeText(digit,start,end,'end');
   field.focus({preventScroll:true});
-  readAmount(digit,b);
+  readAmount();
 }
 $('langs').onclick=e=>{
   const b=e.target.closest('button');if(!b||busy)return;
-  lang=Number(b.dataset.lang);first=false;render();speak();
+  lang=Number(b.dataset.lang);first=false;render();
   try{store.set('lang',languages[lang])}catch(error){fail(error)}
 };
 $('sound').onclick=()=>{
   if(source||pending){halt();return}
+  if(busy)return speak([['waitload','#status']]);
+  const error=$('error');
+  if(!error.hidden&&error.dataset.voice)return speak([[error.dataset.voice,'#error']]);
   if(first){first=false;speak([['te:listen','[data-lang="0"]'],['hi:listen','[data-lang="1"]'],['en:listen','[data-lang="2"]']])}
   else speak();
 };
@@ -999,7 +1000,7 @@ $('choices').onclick=e=>{
   const b=e.target.closest('button');if(!b||busy||syncProfile()||checkDay())return;
   first=false;
   const a=b.dataset.action;
-  if(e.detail>0&&['call','callWorker','send','close','confirmReport','confirmAccept','payment'].includes(a)&&performance.now()-openedAt<650){speak();return}
+  if(e.detail>0&&['call','callWorker','send','close','confirmReport','confirmAccept','payment'].includes(a)&&performance.now()-openedAt<650)return;
   if(a==='saveProfile')saveProfile();
   else if(a==='editProfile'){draft=null;go('profile')}
   else if(a==='find'||a==='post')go('trade',{role:a==='find'?'W':'E'});
@@ -1011,7 +1012,7 @@ $('choices').onclick=e=>{
   else if(a==='today'||a==='tomorrow')go('place',{when:a});
   else if(a==='locate')role==='W'?findJobs('push'):employerPlace();
   else if(a==='again')findJobs('replace');
-  else if(/^d\d$/.test(a)||a==='erase')press(a,b);
+  else if(/^d\d$/.test(a)||a==='erase')press(a);
   else if(a==='send')postJob();
   else if(a==='edit'||a==='return')back();
   else if(a==='call')callJob();
@@ -1025,7 +1026,7 @@ $('choices').onclick=e=>{
     if(!j)return reset();
     window.open(`https://www.google.com/maps/dir/?api=1&destination=${Number(j.lat)},${Number(j.lon)}`,'_blank','noopener');
   }
-  else if(a==='nextjob'){idx=(idx+1)%jobs.length;render();speak();refreshJobs()}
+  else if(a==='nextjob'){idx=(idx+1)%jobs.length;render();refreshJobs()}
   else if(a==='report')go('reportAsk');
   else if(a==='confirmReport')reportJob();
   else if(a==='close')closeJob(b.dataset.id);
