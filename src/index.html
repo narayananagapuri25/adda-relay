@@ -69,6 +69,10 @@ main,#choices{display:grid;gap:12px;min-width:0}
 .slip b,.slip small{display:block}
 .slip small{color:var(--shade);font-size:.89rem;font-weight:600}
 .slip>.yes{justify-content:center;background:var(--jade);color:white;margin-top:6px}
+.slip .payment{justify-content:center;margin-top:6px;background:var(--yellow);font-weight:800}
+.slip .payment[aria-pressed=true]{background:#daf4e7;color:var(--jade)}
+.payment small{display:flex;align-items:center;gap:4px}
+.payment small svg{width:20px;height:20px}
 .big{font-size:1.6rem;line-height:1.2}
 .actions{align-items:stretch}
 .actions button{flex:1;font-size:1.15rem;font-weight:800;min-height:68px}
@@ -212,6 +216,7 @@ a{color:#075540}
   <p><b>Free for everyone.</b> Adda Relay has no fees, ads, sign-up or commission. It only helps workers and employers find each other and talk on the phone. It does not employ anyone, check anyone, or handle wages.</p>
   <p><b>Safety.</b> Never pay anyone money to get work. Agree the work, hours and pay on the phone before you travel. Go with someone you trust if unsure. In an emergency, call 112. Use the red flag to report fake work or anyone asking for money; posts reported by three people are hidden.</p>
   <p><b>Accepting work.</b> Speak to the employer first. Call does not book a place. Once you agree, tap Accept work and confirm for one person. Your browser saves the work details and map under My accepted work. When the last place is taken, the job stops appearing in searches.</p>
+  <p><b>Pay.</b> The employer pays you directly. Tap I got paid only after receiving your wages. The checkmark is a reminder on this browser until the work day ends. It does not send money or notify the employer.</p>
   <p><b>Privacy.</b> Workers: your location is used only to find nearby work and is never stored. We store a one-way code for each acceptance, not a worker phone number. Employers: we store the work type, number of people, daily pay, day, the work place (rounded to about 100 m), your phone number and your language. Your number is shown only to people who tap the call button. It is deleted when you close the job or the last place is taken. Expired posts and daily network abuse codes are cleared on the next submission. Your browser keeps your language, number, post keys and accepted work details on this device.</p>
   <p><b>Open source.</b> <a href="https://github.com/narayananagapuri25/adda-relay">github.com/narayananagapuri25/adda-relay</a> (MIT licence).</p>
   <p>Synthetic voice prompts generated offline with Sulabh Katiyar’s Indic Tiny TTS
@@ -251,9 +256,13 @@ function places(){
 }
 const acceptedWork=()=>places().filter(p=>p.work);
 function savePlace(place){
-  store.set('places',[place,...places().filter(p=>p.id!==place.id)]);
+  const all=places();
+  const index=all.findIndex(p=>p.id===place.id);
+  if(index<0)all.unshift(place);
+  else all[index]=place;
+  store.set('places',all);
   const saved=places().find(p=>p.id===place.id);
-  if(saved?.key!==place.key||saved.work!==place.work)throw problem('oops');
+  if(!saved||saved.key!==place.key||saved.work!==place.work||saved.paid!==place.paid)throw problem('oops');
 }
 let context,source,cueFrame,openedAt=0,ticket=0,pending=false;
 const tr=(...words)=>words[lang];
@@ -294,7 +303,10 @@ function prompts(){
     case 'review':return [[work,sel('hearJob')],['n'+people,sel('hearJob')],[when,sel('hearJob')],['each'+pay,sel('hearPay')],['come',sel('hearPlace')],['consent',sel('hearPhone')],['post',sel('send')],['edit',sel('edit')]];
     case 'jobs':return j?[[j.work,sel('hearJob')],['n'+j.people,sel('hearJob')],[j.when,sel('hearJob')],[kmKey(j.km),sel('hearPlace')],['w'+j.pay,sel('hearPay')],['call',sel('call')],['first',sel('call')],['accept',sel('accept')],['dir',sel('dir')],['safe',sel('hearSafe')],...(jobs.length>1?[['nextjob',sel('nextjob')]]:[]),['report',sel('report')]]:[['none']];
     case 'acceptAsk':return [[j.work],[j.when],['w'+j.pay],['agree',sel('confirmAccept')]];
-    case 'accepted':case 'myWork':return [[page],...acceptedWork().flatMap(p=>[...receiptKeys(p).map(k=>[k,`${sel('hearReceipt')}[data-id="${safeId(p.id)}"]`]),['dir',`${sel('receiptMap')}[data-id="${safeId(p.id)}"]`]])];
+    case 'accepted':case 'myWork':return [[page],...acceptedWork().flatMap(p=>{
+      const item=`[data-id="${safeId(p.id)}"]`;
+      return [...receiptKeys(p).map(k=>[k,sel('hearReceipt')+item]),['dir',sel('receiptMap')+item],[p.paid?'paid':'gotPaid',sel('payment')+item]];
+    })];
     case 'reportAsk':return [['report',sel('confirmReport')]];
     case 'live':return [['live'],['stop',sel('close')]];
     case 'mine':return [['mine'],...mineJobs.flatMap(m=>mineKeys(m).map(k=>[k,`${sel('hearMine')}[data-id="${safeId(m.id)}"]`])),...(mineJobs.some(m=>m.status==='open')?[['stop',sel('close')]]:[])];
@@ -374,6 +386,7 @@ function prefetch(){
   if(navigator.connection?.saveData)return;
   const keys=[...prompts().map(([key])=>key),'waitload','neterr'];
   if(page==='phone')keys.push('d0','d1','d2','d3','d4','d5','d6','d7','d8','d9');
+  if(page==='accepted'||page==='myWork')keys.push('paid','gotPaid');
   for(const key of keys)clip(full(key)).catch(()=>{});
 }
 function audioError(e){
@@ -452,6 +465,12 @@ function ending(title,text,picture,buttons){
 const homeButton=(cls='yes')=>button('reset',cls,svg('house')+homeLabel());
 const receiptWhen=p=>p.day===indiaDay()?'today':'tomorrow';
 const receiptKeys=p=>[p.work,receiptWhen(p),'w'+p.pay];
+function paymentButton(p){
+  const content=p.paid
+    ?svg('tick')+tr('కూలి అందింది','मज़दूरी मिली','Paid')+`<small>${svg('arrow')}${tr('వెనక్కి','वापस लें','Undo')}</small>`
+    :art('cash')+tr('నాకు కూలి అందింది','मुझे मज़दूरी मिल गई','I got paid');
+  return button('payment','payment',content,` data-id="${safeId(p.id)}" aria-pressed="${!!p.paid}"`);
+}
 const mineKeys=m=>[m.work,m.when,'each'+m.pay,...(m.status==='open'?['places','n'+(m.people-m.accepted)]:['gone'])];
 function callButton(j){
   const number=revealed[j.id];
@@ -513,7 +532,7 @@ function view(){
     case 'accepted':case 'myWork':return [page==='accepted'?tr('మీకు ఒక చోటు ఖాయం','आपकी जगह पक्की है','One place saved for you'):myWorkLabel(),
       acceptedWork().map(p=>`<div class="slip">`+
         row('hearReceipt',p.work,`<b>${workName(p.work)} · ${money(p.pay)}</b><small>${dayName(receiptWhen(p))} · ${dateOf(receiptWhen(p))}</small>`,` data-id="${safeId(p.id)}"`)+
-        button('receiptMap','yes',svg('map')+mapLabel(),` data-id="${safeId(p.id)}"`)+`</div>`).join('')+homeButton('')];
+        button('receiptMap','yes',svg('map')+mapLabel(),` data-id="${safeId(p.id)}"`)+paymentButton(p)+`</div>`).join('')+homeButton('')];
     case 'gone':return ending(tr('ఈ పనికి మనుషులు దొరికేశారు','इस काम के लिए लोग मिल गए हैं','This work is already filled'),
       tr('వేరే పని చూడండి.','दूसरा काम देखें।','Look for other work.'),'worker',
       button('again','yes',svg('again')+tr('మళ్ళీ చూడు','फिर देखें','Try again'))+homeButton(''));
@@ -671,6 +690,16 @@ function acceptJob(){
     }
   });
 }
+function markPayment(b){
+  const place=acceptedWork().find(p=>p.id===b.dataset.id);
+  if(!place){render(false);return fail(problem('gone'))}
+  const paid=b.getAttribute('aria-pressed')!=='true';
+  try{savePlace({...place,paid})}catch(e){return fail(e)}
+  render(false);
+  const updated=document.querySelector(`${sel('payment')}[data-id="${safeId(place.id)}"]`);
+  updated.focus({preventScroll:true});
+  speak([paid?'paid':'gotPaid'],updated);
+}
 function reportJob(){
   const j=jobs[idx];
   task(async()=>{
@@ -735,7 +764,7 @@ $('choices').onclick=e=>{
   const b=e.target.closest('button');if(!b||busy)return;
   first=false;
   const a=b.dataset.action;
-  if(e.detail>0&&['call','send','close','confirmReport','confirmAccept'].includes(a)&&performance.now()-openedAt<650){speak();return}
+  if(e.detail>0&&['call','send','close','confirmReport','confirmAccept','payment'].includes(a)&&performance.now()-openedAt<650){speak();return}
   if(a==='worker'||a==='employer')go('trade',{role:a==='worker'?'W':'E'});
   else if(WORK.includes(a)||a==='all')go(role==='W'?'place':'howMany',{work:a==='all'?'':a});
   else if(/^n\d+$/.test(a))go('salary',{people:Number(a.slice(1))});
@@ -751,6 +780,7 @@ $('choices').onclick=e=>{
   else if(a==='accept')go('acceptAsk');
   else if(a==='confirmAccept')acceptJob();
   else if(a==='myWork')go('myWork');
+  else if(a==='payment')markPayment(b);
   else if(a==='dir'||a==='receiptMap'){
     const j=a==='dir'?jobs[idx]:acceptedWork().find(p=>p.id===b.dataset.id);
     if(!j)return reset();
@@ -781,7 +811,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 addEventListener('storage',e=>{
   if(e.key!=='adda.places'||busy)return;
-  if(page==='start'||page==='myWork')render(false);
+  if(page==='start'||page==='accepted'||page==='myWork')render(false);
   else refreshJobs();
 });
 render(false);

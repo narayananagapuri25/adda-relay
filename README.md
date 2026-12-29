@@ -22,6 +22,11 @@ aloud. **Call** contacts the employer but does not reserve work. Agree on pay, h
 and the location first. Tap **Accept work** and then **Yes, I'll come** to take one
 place. **My accepted work** on this browser keeps the work, pay, day and map.
 
+**Pay** — the employer pays the worker directly. After receiving the wage, the
+worker taps **I got paid** on that job. Tap **Undo** to correct a mistake. This
+checkmark stays in the worker's browser until the work day ends (India time).
+It does not transfer money, verify payment or send anything to the employer.
+
 For a two-person job, the first acceptance leaves one place for other workers.
 The last acceptance closes the job and clears the employer's number in the same
 D1 transaction. New searches exclude it immediately. Open job cards refresh every
