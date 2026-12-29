@@ -1,0 +1,16 @@
+{
+  "name": "adda-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Free voice-first job board for daily-wage workers and employers at Indian labour addas.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "python -X utf8 tools/build.py",
+    "dev": "node tools/dev.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

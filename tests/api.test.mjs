@@ -1,0 +1,138 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { handle, istDay, normalizePhone } from '../src/api.js';
+import { LocalD1 } from '../tools/d1-sqlite.mjs';
+
+const NOW = Date.UTC(2026, 5, 10, 2, 0); // 07:30 IST on 10 June 2026
+const HYD = { lat: 17.4849, lon: 78.4138 };
+
+function setup() {
+  const env = { DB: new LocalD1(), SALT: 'test' };
+  const call = async (method, path, body, { ip = '10.0.0.1', now = NOW, origin } = {}) => {
+    const headers = { 'cf-connecting-ip': ip };
+    if (origin) headers.origin = origin;
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    const request = new Request(`https://adda.test${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    const response = await handle(request, env, now);
+    return { status: response.status, body: await response.json(), headers: response.headers };
+  };
+  return { env, call };
+}
+
+const job = (extra = {}) => ({
+  work: 'paint', people: 3, pay: 900, when: 'today', ...HYD, phone: '9876543210', lang: 'te', consent: true, ...extra,
+});
+
+test('employer posts and a nearby worker sees the job without the phone number', async () => {
+  const { call } = setup();
+  const posted = await call('POST', '/api/jobs', job({ lat: 17.48491, lon: 78.41384 }));
+  assert.equal(posted.status, 201);
+  assert.match(posted.body.token, /^[\w-]{20,}$/);
+  const near = await call('GET', '/api/jobs?lat=17.5&lon=78.42&work=paint', undefined, { ip: '10.0.0.2' });
+  assert.equal(near.status, 200);
+  assert.equal(near.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(near.body.jobs, [
+    { id: posted.body.id, work: 'paint', people: 3, pay: 900, lat: 17.485, lon: 78.414, when: 'today', km: 1.8 },
+  ]);
+  assert.ok(!JSON.stringify(near.body).includes('9876543210'));
+  assert.deepEqual((await call('GET', '/api/jobs?lat=17.49&lon=78.42&work=clean')).body.jobs, []);
+  assert.deepEqual((await call('GET', '/api/jobs?lat=17.70&lon=78.42')).body.jobs, [], 'about 24 km away');
+});
+
+test('jobs are listed today first, then by distance, and disappear after their day', async () => {
+  const { call } = setup();
+  const far = await call('POST', '/api/jobs', job({ lat: 17.53, phone: '9000000001' }));
+  const near = await call('POST', '/api/jobs', job({ lat: 17.49, phone: '9000000002' }));
+  const later = await call('POST', '/api/jobs', job({ when: 'tomorrow', phone: '9000000003' }));
+  const list = await call('GET', `/api/jobs?lat=${HYD.lat}&lon=${HYD.lon}`);
+  assert.deepEqual(list.body.jobs.map((j) => [j.id, j.when]), [
+    [near.body.id, 'today'],
+    [far.body.id, 'today'],
+    [later.body.id, 'tomorrow'],
+  ]);
+  const nextDay = NOW + 86400000;
+  const after = await call('GET', `/api/jobs?lat=${HYD.lat}&lon=${HYD.lon}`, undefined, { now: nextDay });
+  assert.deepEqual(after.body.jobs.map((j) => [j.id, j.when]), [[later.body.id, 'today']]);
+});
+
+test('calling reveals the number and counts calls until the employer closes the job', async () => {
+  const { call } = setup();
+  const { body: posted } = await call('POST', '/api/jobs', job());
+  const reveal = await call('POST', `/api/jobs/${posted.id}/call`, undefined, { ip: '10.0.0.9' });
+  assert.deepEqual(reveal.body, { phone: '9876543210' });
+  assert.equal((await call('POST', `/api/jobs/${posted.id}/close`, { token: 'wrong' })).status, 404);
+  assert.deepEqual((await call('POST', `/api/jobs/${posted.id}/close`, { token: posted.token })).body, { ok: true });
+  const gone = await call('POST', `/api/jobs/${posted.id}/call`);
+  assert.deepEqual([gone.status, gone.body], [410, { error: 'gone' }]);
+  assert.deepEqual((await call('GET', `/api/jobs?lat=${HYD.lat}&lon=${HYD.lon}`)).body.jobs, []);
+  const mine = await call('POST', '/api/mine', { items: [posted, { id: 'missing1', token: 'x' }] });
+  assert.deepEqual(mine.body.jobs, [{ id: posted.id, work: 'paint', people: 3, pay: 900, calls: 1, status: 'filled', when: 'today' }]);
+});
+
+test('three different reporters hide a job; repeat reports from one visitor count once', async () => {
+  const { call } = setup();
+  const { body: posted } = await call('POST', '/api/jobs', job());
+  for (const ip of ['1.1.1.1', '1.1.1.1', '2.2.2.2']) {
+    assert.equal((await call('POST', `/api/jobs/${posted.id}/report`, undefined, { ip })).status, 200);
+  }
+  assert.equal((await call('GET', `/api/jobs?lat=${HYD.lat}&lon=${HYD.lon}`)).body.jobs.length, 1);
+  await call('POST', `/api/jobs/${posted.id}/report`, undefined, { ip: '3.3.3.3' });
+  assert.equal((await call('GET', `/api/jobs?lat=${HYD.lat}&lon=${HYD.lon}`)).body.jobs.length, 0);
+  assert.equal((await call('POST', `/api/jobs/${posted.id}/call`)).status, 410);
+  assert.equal((await call('POST', '/api/jobs/nosuchjob/report')).status, 404);
+});
+
+test('rejects bad input, cross-site posts and missing consent', async () => {
+  const { call } = setup();
+  const cases = [
+    [job({ work: 'cook' }), 'bad'],
+    [job({ people: 7 }), 'bad'],
+    [job({ pay: 50 }), 'bad'],
+    [job({ when: 'yesterday' }), 'bad'],
+    [job({ lang: 'fr' }), 'bad'],
+    [job({ consent: false }), 'consent'],
+    [job({ lat: 51.5, lon: -0.12 }), 'where'],
+    [job({ phone: '12345' }), 'badphone'],
+    [job({ phone: '9999999999' }), 'badphone'],
+  ];
+  for (const [body, error] of cases) {
+    assert.deepEqual((await call('POST', '/api/jobs', body)).body, { error }, JSON.stringify(body));
+  }
+  assert.equal((await call('POST', '/api/jobs', '{not json')).status, 400);
+  assert.equal((await call('POST', '/api/jobs', JSON.stringify({ ...job(), pad: 'x'.repeat(2100) }))).status, 413);
+  assert.equal((await call('POST', '/api/jobs', job(), { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await call('POST', '/api/jobs', job(), { origin: 'https://adda.test' })).status, 201);
+  assert.equal((await call('GET', '/api/jobs?lat=abc&lon=78')).status, 400);
+  assert.equal((await call('DELETE', '/api/jobs')).status, 405);
+  assert.equal((await call('GET', '/api/nothing')).status, 404);
+});
+
+test('limits posts per visitor and open jobs per phone', async () => {
+  const { call } = setup();
+  for (let i = 0; i < 3; i++) assert.equal((await call('POST', '/api/jobs', job())).status, 201);
+  assert.deepEqual((await call('POST', '/api/jobs', job())).body, { error: 'limit' }, 'fourth open job for one phone');
+  assert.equal((await call('POST', '/api/jobs', job({ phone: '8123456789' }))).status, 201);
+  assert.deepEqual((await call('POST', '/api/jobs', job({ phone: '7123456789' }))).body, { error: 'limit' }, 'sixth post today');
+  assert.equal((await call('POST', '/api/jobs', job({ phone: '7123456789' }), { ip: '10.9.9.9' })).status, 201);
+  assert.equal((await call('POST', '/api/jobs', job({ phone: '7123456789' }), { now: NOW + 86400000 })).status, 201, 'new day');
+});
+
+test('reports config and survives a missing database binding', async () => {
+  const { call, env } = setup();
+  env.HELP_PHONE = '+91 98480 22338';
+  assert.deepEqual((await call('GET', '/api/config')).body, { help: '9848022338' });
+  delete env.DB;
+  assert.deepEqual((await call('GET', '/api/jobs?lat=17&lon=78')).body, { error: 'setup' });
+});
+
+test('phone and day helpers', () => {
+  assert.equal(normalizePhone('+91 98765-43210'), '9876543210');
+  assert.equal(normalizePhone('09876543210'), '9876543210');
+  assert.equal(normalizePhone('5876543210'), '');
+  assert.equal(istDay(Date.UTC(2026, 5, 10, 18, 29)), '2026-06-10');
+  assert.equal(istDay(Date.UTC(2026, 5, 10, 18, 30)), '2026-06-11');
+});

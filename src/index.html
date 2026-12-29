@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="te" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#086145">
+<meta name="description" content="Free daily work near you. Workers and employers at the morning adda, in Telugu, Hindi and English, by voice and pictures.">
+<meta name="build" content="__BUILD__">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Adda Relay · Free daily work near you</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#123d35;--shade:#45645d;--yellow:#ffd155;--jade:#086145;--cream:#fffdf6;--line:#bfd0c8;--coral:#a23529}
+body{margin:0;background:#e1efe8;color:var(--ink);font:600 18px/1.4 system-ui,"Nirmala UI",sans-serif}
+.app{margin:clamp(0px,3vh,32px) auto;width:min(100%,550px);background:var(--cream);padding:18px 22px;border-radius:32px;box-shadow:0 20px 68px #123d3520;display:flex;flex-direction:column;gap:14px}
+button{display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;touch-action:manipulation;color:inherit;background:white;border:2px solid var(--line);font:inherit;line-height:1.4;padding:8px;border-radius:18px;min-height:55px;min-width:0;-webkit-tap-highlight-color:transparent;box-shadow:0 3px 0 #143c3316}
+button:active{transform:translateY(2px);box-shadow:none}
+button:focus-visible,summary:focus-visible{outline:4px solid #a52b1d;outline-offset:3px}
+@media(hover:hover){button:hover{border-color:var(--ink)}}
+svg{flex:none;width:29px;height:29px;display:block}
+.defs{position:absolute;width:0;height:0}
+header,.langs,.tools,.row,.actions,.foot,.nums{display:flex;align-items:center;gap:10px}
+header{justify-content:space-between}
+.brand{display:flex;align-items:center;gap:8px;font-size:1.22rem;font-weight:850;letter-spacing:-.035em}
+.brand i{background:#f7ae27;width:31px;height:19px;border-radius:40px 40px 0 0;border-bottom:4px solid var(--ink)}
+#free{font-size:.82rem;color:#075540;background:#d7f3ec;padding:4px 11px;border-radius:10px;font-weight:750}
+.langs button{flex:1;font-size:1rem;min-height:50px;gap:5px;padding:6px 3px;border-radius:14px}
+.langs button[aria-pressed=true],.yes{background:var(--jade);border-color:var(--jade);color:white}
+.langs svg{width:22px}
+.tools{align-items:stretch}
+#sound{flex:1;background:var(--yellow);border-color:#ebad1b;font-weight:800;font-size:1.15rem;min-height:58px}
+#sound svg{width:34px;height:34px}
+#back,#home{min-width:62px}
+[hidden]{display:none!important}
+h1{font-size:clamp(1.35rem,5vw,1.7rem);text-align:center;line-height:1.45;margin:2px 0;font-weight:800;outline:0;text-wrap:balance}
+main,#choices{display:grid;gap:12px;min-width:0}
+.choice{justify-content:flex-start;text-align:left;font-size:clamp(1.23rem,5.1vw,1.65rem);font-weight:800;gap:15px;padding:0 14px 0 4px;min-height:116px;border-radius:22px}
+.choice .art{width:32%;height:auto;max-height:132px;align-self:end}
+.choice .next{margin-left:auto;width:26px}
+.choice small{display:block;font-size:.95rem;font-weight:650;color:var(--shade)}
+.peach{background:#ffead5;border-color:#eca36a}
+.aqua{background:#d7f3ec;border-color:#65aea3}
+.blue{background:#e4ecfe;border-color:#9ab1e8}
+.butter{background:#fff2b9;border-color:#ddbd55}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tile{flex-direction:column;gap:2px;font-size:1.18rem;font-weight:800;min-height:139px}
+.tile .art{width:106px;height:91px}
+.wide{width:100%;font-size:1.15rem;font-weight:800}
+.nums button{flex:1;flex-direction:column;gap:4px;font-size:2rem;font-weight:800;padding:8px 2px}
+.nums .art{width:100%;height:106px}
+.nums.more button{flex-direction:row;font-size:1.55rem;min-height:60px;gap:2px}
+.nums.more svg{width:20px;height:20px}
+.prices{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.price{flex-direction:column;gap:6px;font-size:1.55rem;font-weight:800;min-height:96px;padding:8px 4px}
+.notes{display:flex;gap:3px;justify-content:center}
+.note{display:grid;place-items:center;border-radius:5px;padding:3px;background:#e4e1d8;border:2px solid #8d887b;box-shadow:inset 0 0 0 2px white;font-size:.82rem;min-width:40px;color:#2f3a36}
+.note.n200{background:#ffe48f;border-color:#c99a1d}
+.note.n100{background:#ece2fa;border-color:#a790c7}
+.slip{background:white;border:2px solid var(--line);border-radius:20px;padding:6px 10px}
+.slip button{text-align:left;justify-content:flex-start;box-shadow:none;background:transparent;border:0;width:100%;border-radius:10px;padding:6px;gap:12px;min-height:56px}
+.slip button+button,.slip button+.pill{border-top:1px solid var(--line)}
+.slip [data-action=hearPay]{background:#daf4e7}
+.hot{outline:4px solid #9c3f07;outline-offset:1px;box-shadow:0 0 0 6px #ffdd82}
+.slip .art{width:56px;height:48px}
+.slip [data-action^=hear]>svg:last-child{margin-left:auto;width:22px;color:#31594f}
+.slip b,.slip small{display:block}
+.slip small{color:var(--shade);font-size:.89rem;font-weight:600}
+.slip>.yes{justify-content:center;background:var(--jade);color:white;margin-top:6px}
+.big{font-size:1.6rem;line-height:1.2}
+.actions{align-items:stretch}
+.actions button{flex:1;font-size:1.15rem;font-weight:800;min-height:68px}
+.actions svg{width:34px;height:34px}
+.actions .call{flex:1.6;font-size:1.3rem}
+.actions .num{white-space:nowrap;font-size:clamp(.92rem,4.4vw,1.25rem)}
+.no{color:var(--coral);border-color:#e7a69c;background:#fff3ee}
+.safe{justify-content:flex-start;color:#8c2517;background:#fff3ee;border-color:#e7a69c;font-size:1rem;min-height:48px;text-align:left}
+.safe svg{width:22px;height:22px}
+.end{text-align:center;background:#eef4e9;padding:15px;border-radius:22px}
+.end .art{width:142px;height:118px;margin:auto}
+.end .flag{color:var(--coral);width:90px;height:90px}
+.end p{margin:8px 0;font-size:1.08rem}
+.hint{margin:0;text-align:center;color:var(--shade);font-size:1rem}
+.pill{margin:0;padding:10px 6px;text-align:center;color:var(--shade);font-size:1rem}
+.dial{display:flex;align-items:center;justify-content:center;gap:12px;font-size:1.7rem;font-weight:800;letter-spacing:.05em;background:white;border:2px solid var(--line);border-radius:18px;min-height:64px;font-variant-numeric:tabular-nums}
+.dial span{color:var(--shade);font-size:1.2rem}
+.keys{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.keys button{font-size:1.8rem;font-weight:800;min-height:58px}
+.foot{justify-content:center;margin-top:auto}
+.foot button{width:100%;border:2px solid #377465;color:#155645;background:#f6fff8;min-height:58px}
+.foot svg{width:32px;height:32px}
+#error{color:#8c2517;background:#ffe7df;padding:10px;border-radius:12px;font-size:1rem}
+#status{color:var(--ink);background:#fff2b9;padding:10px;border-radius:12px;font-size:1rem;text-align:center}
+[aria-busy=true]{opacity:.55;pointer-events:none}
+details{width:min(94%,525px);margin:20px auto;font-weight:500;font-size:.83rem;color:#38574f}
+summary{cursor:pointer;text-align:center;min-height:46px}
+a{color:#075540}
+@media(max-width:560px){html,body{background:var(--cream)}.app{margin:0;border-radius:0;box-shadow:none;min-height:min(100svh,710px);padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));gap:12px}.langs{gap:6px}.choice .art{width:35%}.langs button{font-size:.95rem}.choice{gap:10px}.nums{gap:6px}.price{font-size:1.35rem}.note{font-size:.76rem;min-width:36px}.actions button{gap:5px}}
+@media(max-height:715px),(max-width:355px){.app{gap:8px;padding:9px 10px 12px;min-height:0}.brand{font-size:1rem}#free{font-size:.74rem}.langs button{font-size:.88rem;min-height:46px}.langs svg{width:18px}.tools button,#sound,.foot button{min-height:50px;padding:5px}#sound{font-size:1rem}#back,#home{min-width:48px}h1{font-size:1.22rem}main,#choices,.grid,.prices{gap:8px}.tile{min-height:103px;font-size:1rem}.tile .art{height:64px}.choice{min-height:92px;font-size:1.16rem}.choice .art{max-height:100px}.choice .next{width:20px}.nums .art{height:80px}.nums.more button{min-height:50px;font-size:1.3rem}.price{min-height:72px;font-size:1.2rem;gap:3px}.slip{padding:4px}.slip button{font-size:.99rem;padding:4px;gap:6px;min-height:45px}.slip small{font-size:.79rem}.slip .art{width:41px;height:39px}.big{font-size:1.36rem}.actions button{font-size:1rem;min-height:55px}.actions svg{width:25px;height:25px}.end .art{height:84px}.end{padding:7px}.dial{min-height:52px;font-size:1.45rem}.keys button{min-height:48px;font-size:1.5rem}.safe{min-height:42px;font-size:.9rem}}
+@media(max-height:780px){.app{margin-block:0}}
+@media(prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <defs>
+  <symbol id="speaker" viewBox="0 0 32 32"><path d="M3 11h6l8-7v24l-8-7H3z" fill="currentColor"/><path d="M21 10q6 6 0 12m4-17q11 11 0 22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
+  <symbol id="stop" viewBox="0 0 32 32"><rect x="5" y="5" width="22" height="22" rx="4" fill="currentColor"/></symbol>
+  <symbol id="arrow" viewBox="0 0 32 32"><path d="M5 16h22M16 5 5 16l11 11" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="next" viewBox="0 0 32 32"><path d="m10 6 11 10-11 10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="house" viewBox="0 0 32 32"><path fill="currentColor" d="M1 15 16 2l15 13-3 3-2-2v13h-7V18h-6v11H6V16l-2 2z"/></symbol>
+  <symbol id="tick" viewBox="0 0 32 32"><path d="m5 16 7 8L28 7" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="cross" viewBox="0 0 32 32"><path d="m6 6 20 20M6 26 26 6" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></symbol>
+  <symbol id="phone" viewBox="0 0 32 32"><path d="M4 3h6l3 8-4 3q3 6 9 9l3-4 8 3v6C14 32 0 17 4 3Z" fill="currentColor"/><path d="M18 3q10 1 11 11m-11-6q5 1 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  <symbol id="map" viewBox="0 0 32 32"><path d="M2 7l9-4 10 4 9-4v22l-9 4-10-4-9 4Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M11 3v22m10-18v22" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="flag" viewBox="0 0 32 32"><path d="M7 30V3" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M8 4h18l-4 6 4 6H8Z" fill="currentColor"/></symbol>
+  <symbol id="erase" viewBox="0 0 32 32"><path d="M11 6h18v20H11L2 16Z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/><path d="m15 11 10 10m0-10L15 21" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
+  <symbol id="again" viewBox="0 0 32 32"><path d="M26 16a10 10 0 1 1-3-7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M25 3v8h-8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="heads" viewBox="0 0 32 32"><g fill="currentColor"><circle cx="16" cy="9" r="5"/><path d="M6 28q0-10 10-10t10 10Z"/><circle cx="5.5" cy="13" r="3.5"/><circle cx="26.5" cy="13" r="3.5"/></g></symbol>
+  <symbol id="pictures" viewBox="0 0 32 32"><path d="M4 4h9v9H4zm15 0h9v9h-9zM4 19h9v9H4zm15 0h9v9h-9z" fill="currentColor"/></symbol>
+  <symbol id="person" viewBox="0 0 90 112">
+    <path fill="#266b76" d="M5 112V91q0-15 29-22h22q29 7 29 22v21"/>
+    <path fill="#f5a033" d="m17 112 3-37 10-5 11 42zm56 0-3-37-10-5-11 42z"/>
+    <path stroke="#fff0b7" stroke-width="5" d="M18 98h18m18 0h18"/>
+    <path fill="#a85835" d="M35 56h20v18L45 85 35 74Z"/>
+    <path fill="#253c39" d="M19 44q-3-34 26-34 29 0 26 34L60 61H30Z"/>
+    <path fill="#be6d43" d="M23 33h44v13q8-3 6 5-1 6-8 6-3 14-20 14T25 57q-7 0-8-6-2-8 6-5Z"/>
+    <g fill="#232f2e"><circle cx="35" cy="46" r="2.4"/><circle cx="55" cy="46" r="2.4"/><path d="M34 58q4-7 11-4 7-3 11 4-7 2-11-1-4 3-11 1"/></g>
+    <path fill="#fff" d="M39 60h12q-6 7-12 0"/>
+    <path fill="#ffbc30" stroke="#8e571b" stroke-width="1.7" d="M19 28C19-2 71-2 71 28l6 2v6H13v-6z"/>
+    <path d="M39 24V6q6-5 12 0v18M20 28h50" stroke="#c77e16" fill="none" stroke-width="3"/>
+  </symbol>
+  <symbol id="woman" viewBox="0 0 90 112">
+    <path fill="#233b3b" d="M17 78Q5 71 17 45C9 2 75-4 73 44q19 37-5 42Z"/>
+    <circle cx="66" cy="24" r="15" fill="#233b3b"/>
+    <path fill="#b44e37" d="M4 112q-4-37 31-41h20q34 4 31 41Z"/>
+    <path fill="#874629" d="M34 56h22v20q-8 15-22 0Z"/>
+    <path fill="#a95d36" d="M22 37q14 2 27-14 4 9 19 13v11q8-2 4 6l-6 4q-5 15-21 15T24 57l-6-4q-4-8 4-6Z"/>
+    <g fill="#ffcd51"><circle cx="21" cy="58" r="3"/><circle cx="69" cy="58" r="3"/></g>
+    <g fill="#192e29"><circle cx="35" cy="47" r="2.4"/><circle cx="55" cy="47" r="2.4"/></g>
+    <path fill="white" d="M38 59h14q-7 8-14 0"/>
+    <path fill="#156958" d="M57 70 11 112h53l9-36Z"/><path d="m63 72-43 40" stroke="#f9d686" stroke-width="4"/>
+  </symbol>
+  <symbol id="one" viewBox="0 0 140 120"><use href="#person" x="32" y="3" width="94" height="117"/></symbol>
+  <symbol id="worker" viewBox="0 0 140 120">
+    <use href="#one" width="140" height="120"/>
+    <path d="M48 98Q22 103 25 55" fill="none" stroke="#bd6d42" stroke-width="15" stroke-linecap="round"/>
+    <path d="M54 96 38 95" fill="none" stroke="#266b76" stroke-width="22" stroke-linecap="round"/>
+    <path d="M23 58Q11 55 12 37h19q10-15 10-5l-9 19q-3 7-9 7" fill="#be6d43"/>
+    <path d="M15 41 11 26m9 14-1-20m6 20 1-19m4 19 3-14" stroke="#be6d43" stroke-width="6" stroke-linecap="round"/>
+    <path d="m4 14 4 4M20 5v6m18 2-4 4" stroke="#674116" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="pair" viewBox="0 0 140 120"><use href="#person" x="1" y="5" width="79" height="115"/><use href="#woman" x="58" y="16" width="82" height="104"/></symbol>
+  <symbol id="three" viewBox="0 0 140 120"><use href="#woman" x="32" width="76" height="94"/><use href="#person" x="1" y="38" width="65" height="82"/><use href="#woman" x="75" y="38" width="65" height="82"/></symbol>
+  <symbol id="paint" viewBox="0 0 140 120">
+    <path d="M17 61h54V21H17Z" fill="#df643c"/><rect x="9" y="7" width="70" height="24" rx="6" fill="#ff8051" stroke="#642f20" stroke-width="3"/>
+    <path d="M79 19h11v20L48 55v27" fill="none" stroke="#263e3c" stroke-linejoin="round" stroke-width="6"/>
+    <rect x="38" y="70" width="20" height="44" rx="7" fill="#166653"/>
+    <path d="m73 64 5 44q23 10 47 0l4-44Z" fill="#11796e" stroke="#193d39" stroke-width="3"/>
+    <ellipse cx="101" cy="64" rx="28" ry="8" fill="#ed6f4b" stroke="#193d39" stroke-width="3"/><path d="M85 69v13m13-10v20" stroke="#ed6f4b" stroke-width="8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="clean" viewBox="0 0 140 120">
+    <path d="M73 78Q80 12 122 61" fill="none" stroke="#173f3b" stroke-width="5"/>
+    <path d="M64 59h68l-10 49H74Z" fill="#23867f" stroke="#19443f" stroke-linejoin="round" stroke-width="4"/>
+    <path d="M65 64h64" stroke="#5ed4bb" stroke-width="6"/>
+    <path d="M77 7 43 78" stroke="#91512b" stroke-width="10" stroke-linecap="round"/>
+    <path d="m31 67 25 11 4 34-55-9Z" fill="#f5c144" stroke="#805119" stroke-width="3"/>
+    <path d="m34 68 21 9" stroke="#c05030" stroke-width="12"/><path d="m27 91-8 14m15-12-4 14m12-12v14" stroke="#b7752e" stroke-width="3"/>
+    <path d="m27 13 5 12 12 4-12 5-5 12-5-12-12-5 12-4Z" fill="#247879"/>
+  </symbol>
+  <symbol id="move" viewBox="0 0 140 120">
+    <path d="M40 8h62l14 18v51H22V26Z" fill="#eab36b" stroke="#684927" stroke-width="3"/>
+    <path d="M22 26h94M71 8v18" stroke="#704720" stroke-width="3"/><path d="M61 27h18v28l-9-5-9 5Z" fill="#fff2bd"/>
+    <path d="M2 70h15l27 15h19q11 5 0 12H40l-25-8H2Zm136 0h-15L96 85H77q-11 5 0 12h23l25-8h13Z" fill="#ad5e39"/>
+    <path d="M1 60h15v42H1m138-42h-15v42h15" fill="#117467"/>
+  </symbol>
+  <symbol id="build" viewBox="0 0 140 120">
+    <g fill="#cc5b38" stroke="#7e3924" stroke-width="3"><rect x="6" y="83" width="61" height="25" rx="4"/><rect x="72" y="83" width="61" height="25" rx="4"/><rect x="25" y="53" width="61" height="25" rx="4"/></g>
+    <path d="M15 34h64c-2-39-61-39-64 0" fill="#ffbc25" stroke="#96591c" stroke-width="3"/>
+    <path d="M11 37h75" stroke="#e69709" stroke-width="10" stroke-linecap="round"/>
+    <path d="m88 43 44 13-32 18Z" fill="#788e94" stroke="#334b52" stroke-width="3"/>
+    <path d="m106 55 11-31" stroke="#253f3e" stroke-width="7"/><path d="m114 32 8-23" stroke="#895530" stroke-linecap="round" stroke-width="13"/>
+  </symbol>
+  <symbol id="cash" viewBox="0 0 140 120"><rect x="12" y="18" width="114" height="70" rx="6" transform="rotate(-12 69 53)" fill="#d7e4b0" stroke="#204d40" stroke-width="5"/><rect x="9" y="35" width="122" height="72" rx="8" fill="#66af82" stroke="#194438" stroke-width="5"/><circle cx="70" cy="71" r="31" fill="#fff4c4"/><text x="70" y="89" text-anchor="middle" font-size="48" font-weight="bold" fill="#184638">₹</text></symbol>
+  <symbol id="pin" viewBox="0 0 140 120"><ellipse cx="70" cy="110" rx="34" ry="7" fill="#1f4a42" opacity=".25"/><path d="M70 110C52 84 34 68 34 44a36 36 0 0 1 72 0c0 24-18 40-36 66Z" fill="#d6452f" stroke="#7a2116" stroke-width="4"/><circle cx="70" cy="44" r="14" fill="#fff4d8"/></symbol>
+  <symbol id="today" viewBox="0 0 140 120"><path d="M70 8v14m0 76v14M18 60h14m76 0h14M33 23l10 10m54 54 10 10M33 97l10-10m54-54 10-10" stroke="#e8890c" stroke-width="7" stroke-linecap="round"/><circle cx="70" cy="60" r="27" fill="#ffc531" stroke="#b86b07" stroke-width="4"/></symbol>
+  <symbol id="tomorrow" viewBox="0 0 140 120"><path d="M42 30a30 30 0 1 0 26 46 26 26 0 0 1-26-46Z" fill="#41609e" stroke="#1d2d57" stroke-width="3"/><path d="M70 60h16m-7-7 7 7-7 7" fill="none" stroke="#123d35" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M114 37v6m0 34v6m-23-23h6m34 0h6" stroke="#e8890c" stroke-width="4" stroke-linecap="round"/><circle cx="114" cy="60" r="12" fill="#ffc531" stroke="#b86b07" stroke-width="3"/></symbol>
+  <symbol id="mobile" viewBox="0 0 140 120"><rect x="44" y="3" width="52" height="114" rx="11" fill="#244c48" stroke="#102f2a" stroke-width="3"/><rect x="50" y="15" width="40" height="80" rx="4" fill="#d7f3ec"/><rect x="56" y="21" width="28" height="10" rx="2" fill="#7dc4b3"/><g fill="#244c48"><circle cx="59" cy="42" r="4"/><circle cx="70" cy="42" r="4"/><circle cx="81" cy="42" r="4"/><circle cx="59" cy="56" r="4"/><circle cx="70" cy="56" r="4"/><circle cx="81" cy="56" r="4"/><circle cx="59" cy="70" r="4"/><circle cx="70" cy="70" r="4"/><circle cx="81" cy="70" r="4"/><circle cx="70" cy="84" r="4"/></g><circle cx="70" cy="106" r="5" fill="#d7f3ec"/></symbol>
+  <symbol id="helper" viewBox="0 0 140 120"><use href="#woman" x="23" width="94" height="120"/><path d="M36 47C27-8 113-8 104 47m0 6q0 23-26 20" stroke="#102f2a" stroke-width="6" fill="none"/><path d="M35 41v17m70-17v17M75 73h7" stroke="#075744" stroke-width="14" stroke-linecap="round"/></symbol>
+ </defs>
+</svg>
+<div class="app">
+  <header><div class="brand" lang="en"><i></i>Adda Relay</div><span id="free"></span></header>
+  <div class="langs" id="langs"></div>
+  <div class="tools">
+    <button id="back" hidden></button><button id="sound"></button><button id="home" hidden></button>
+  </div>
+  <div id="error" role="alert" hidden></div>
+  <div id="status" role="status" hidden></div>
+  <main>
+    <h1 id="question" tabindex="-1"></h1>
+    <div id="choices"></div>
+  </main>
+  <div class="foot"><button id="help"></button></div>
+</div>
+<details lang="en"><summary>About · Privacy · Safety · Credits</summary>
+  <p><b>Free for everyone.</b> Adda Relay has no fees, ads, sign-up or commission. It only helps workers and employers find each other and talk on the phone. It does not employ anyone, check anyone, or handle wages.</p>
+  <p><b>Safety.</b> Never pay anyone money to get work. Agree the work, hours and pay on the phone before you travel. Go with someone you trust if unsure. In an emergency, call 112. Use the red flag to report fake work or anyone asking for money; posts reported by three people are hidden.</p>
+  <p><b>Privacy.</b> Workers: your location is used only to find nearby work and is never stored. Employers: we store the work type, number of people, daily pay, day, the work place (rounded to about 100 m), your phone number and your language. Your number is shown only to people who tap the call button. It is deleted when you mark the work as filled, and the whole post is deleted after the work day. To limit abuse, we keep a daily one-way code made from your network address, deleted the next day. Your phone keeps your language, number and post keys on this device only.</p>
+  <p><b>Open source.</b> <a href="https://github.com/narayananagapuri25/adda-relay">github.com/narayananagapuri25/adda-relay</a> (MIT licence).</p>
+  <p>Synthetic voice prompts generated offline with Sulabh Katiyar’s Indic Tiny TTS
+  (<a href="https://huggingface.co/sulabhkatiyar/indic-tiny-tts-telugu">Telugu</a>,
+  <a href="https://huggingface.co/sulabhkatiyar/indic-tiny-tts-hindi">Hindi</a>,
+  <a href="https://huggingface.co/sulabhkatiyar/indic-tiny-tts-english">Indian English</a>).
+  Telugu and Hindi: AI4Bharat <a href="https://huggingface.co/datasets/ai4bharat/Rasa">Rasa</a>, Praveen Srinivasa Varadhan, Ashwin Sankar, Giri Raju and Mitesh M. Khapra, INTERSPEECH 2024.
+  English: <a href="https://ee.iisc.ac.in/limmitsdataset/SYSPIN-Dataset-Terms.pdf">SYSPIN / LIMMITS 2024</a>, SPIRE Lab, Indian Institute of Science, Bangalore.
+  Models and speech datasets: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Vocos by Charactr (MIT). Speech slowed slightly, downsampled and compressed.</p>
+</details>
+<script>
+const audio=__AUDIO__;
+const $=id=>document.getElementById(id);
+const languages=['te','hi','en'];
+const WORK=['paint','clean','move','build'];
+const PEOPLE=[1,2,3,4,5,6,8,10];
+const PAY=[500,600,700,800,900,1000,1200,1500];
+const BILLS={500:[500],600:[500,100],700:[500,100,100],800:[500,200,100],900:[500,200,200],1000:[500,500],1200:[500,500,200],1500:[500,500,500]};
+const tones=['peach','aqua','blue','butter'];
+const store={
+  get(key,fallback){try{const v=localStorage.getItem('adda.'+key);return v===null?fallback:JSON.parse(v)}catch{return fallback}},
+  set(key,value){try{localStorage.setItem('adda.'+key,JSON.stringify(value))}catch{}}
+};
+let lang=languages.indexOf(store.get('lang',''));
+const first0=lang<0;
+if(lang<0)lang=/^hi\b/i.test(navigator.language||'')?1:0;
+let page='start',role='',work='paint',people=1,pay=900,when='today',idx=0;
+let visited=[],first=first0,help='',busy=false,loc=null,jobs=[],mineJobs=[],revealed={};
+let digits=String(store.get('phone','')).replace(/\D/g,'').slice(0,10);
+let posts=(store.get('mine',[])||[]).filter(p=>p&&typeof p.id==='string'&&typeof p.token==='string');
+let context,source,cueFrame,openedAt=0,ticket=0,pending=false;
+const tr=(...words)=>words[lang];
+const labels={
+  paint:['పెయింటింగ్','पुताई','Painting'],clean:['శుభ్రం చేయడం','सफ़ाई','Cleaning'],
+  move:['సామాను మోయడం','सामान उठाना','Moving things'],build:['నిర్మాణ పని','निर्माण में मदद','Building helper']
+};
+const svg=(name,cls='')=>`<svg aria-hidden="true" class="${cls}"><use href="#${name}"/></svg>`;
+const art=name=>svg(name,'art');
+const money=n=>'₹'+Number(n).toLocaleString('en-IN');
+const workName=w=>labels[w]?.[lang]||'';
+const button=(action,cls,content,extra='')=>`<button type="button" data-action="${action}" class="${cls}"${extra}>${content}</button>`;
+const safeId=id=>String(id).replace(/[^\w-]/g,'');
+const sel=action=>`[data-action="${action}"]`;
+const homeLabel=()=>tr('మొదటికి','शुरू से','Start again');
+const goBack=()=>tr('వెనక్కి','वापस','Go back');
+const dayName=w=>w==='today'?tr('ఈ రోజు','आज','Today'):tr('రేపు','कल','Tomorrow');
+const dateOf=w=>new Date(Date.now()+(w==='tomorrow'?864e5:0)).toLocaleDateString(languages[lang]+'-IN',{day:'numeric',month:'short',timeZone:'Asia/Kolkata'});
+const headCount=n=>`${n} ${n===1?tr('మనిషి','व्यक्ति','person'):tr('మంది','लोग','people')}`;
+const kmKey=km=>km<1?'km0':'km'+Math.min(10,Math.round(km));
+const kmText=km=>(km<1?'< 1':Math.round(km))+' '+tr('కి.మీ.','कि.मी.','km');
+const phoneText=p=>`+91 ${p.slice(0,5)} ${p.slice(5)}`;
+const validPhone=p=>/^[6-9]\d{9}$/.test(p)&&!/^(\d)\1{9}$/.test(p);
+
+function prompts(){
+  const j=jobs[idx];
+  switch(page){
+    case 'start':return [['free','#free'],['worker',sel('worker')],['employer',sel('employer')],...(posts.length?[['mine',sel('mine')]]:[]),['assist','#help']];
+    case 'trade':return [['jobs'+role],...WORK.map(k=>[k,sel(k)]),...(role==='W'?[['all',sel('all')]]:[])];
+    case 'howMany':return [[work],['number'],...PEOPLE.map(n=>['n'+n,sel('n'+n)])];
+    case 'salary':return [['n'+people],['rate'],...PAY.map(n=>['each'+n,sel('pay'+n)])];
+    case 'when':return [['when'],['today',sel('today')],['tomorrow',sel('tomorrow')]];
+    case 'place':return [['where'+role,sel('locate')]];
+    case 'phone':return [['phone','#dial']];
+    case 'review':return [[work,sel('hearJob')],['n'+people,sel('hearJob')],[when,sel('hearJob')],['each'+pay,sel('hearPay')],['come',sel('hearPlace')],['consent',sel('hearPhone')],['post',sel('send')],['edit',sel('edit')]];
+    case 'jobs':return j?[[j.work,sel('hearJob')],['n'+j.people,sel('hearJob')],[j.when,sel('hearJob')],[kmKey(j.km),sel('hearPlace')],['w'+j.pay,sel('hearPay')],['call',sel('call')],['first',sel('call')],['dir',sel('dir')],['safe',sel('hearSafe')],...(jobs.length>1?[['nextjob',sel('nextjob')]]:[]),['report',sel('report')]]:[['none']];
+    case 'reportAsk':return [['report',sel('confirmReport')]];
+    case 'live':return [['live'],['stop',sel('close')]];
+    case 'mine':return [['mine'],...(mineJobs.some(m=>m.status==='open')?[['stop',sel('close')]]:[])];
+    case 'help':return [...(role!=='E'?[['helpW']]:[]),...(role!=='W'?[['helpE']]:[]),...(help?[['helpCall',sel('helpcall')]]:[])];
+    default:return [[page]];
+  }
+}
+
+const decode=new Float32Array(256).map((_,b)=>{const x=b-128;return Math.sign(x)*(Math.pow(256,Math.abs(x)/127)-1)/255});
+const clips=new Map();
+const full=key=>key.includes(':')?key:languages[lang]+':'+key;
+function clip(key){
+  let pendingClip=clips.get(key);
+  if(!pendingClip){
+    const url=audio[key];
+    pendingClip=url?fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer()}).then(b=>new Uint8Array(b)):Promise.reject(new Error('No clip '+key));
+    pendingClip.catch(()=>clips.delete(key));
+    clips.set(key,pendingClip);
+  }
+  return pendingClip;
+}
+function soundButton(){
+  $('sound').innerHTML=source||pending?svg('stop')+tr('ఆపు','रोकें','Stop audio'):svg('speaker')+tr('వినండి','सुनें','Listen');
+}
+function halt(){
+  ticket++;
+  pending=false;
+  cancelAnimationFrame(cueFrame);
+  if(source){source.onended=null;source.stop();source.disconnect();source=null}
+  document.querySelectorAll('.hot').forEach(e=>e.classList.remove('hot'));
+  soundButton();
+}
+async function speak(items=prompts(),target=null){
+  halt();
+  const mine=++ticket;
+  try{
+    context??=new AudioContext();
+    if(context.state!=='running')context.resume().catch(()=>{});
+    const list=items.map(item=>Array.isArray(item)?item:[item]);
+    pending=true;soundButton();
+    const data=await Promise.all(list.map(([key])=>clip(full(key))));
+    if(mine!==ticket)return;
+    pending=false;
+    const gap=2400;
+    const buffer=context.createBuffer(1,data.reduce((n,d)=>n+d.length+gap,0),12000);
+    const samples=buffer.getChannelData(0);
+    const cues=[];
+    let offset=0;
+    data.forEach((raw,i)=>{
+      cues.push({at:offset/12000,selector:list[i][1]});
+      for(let k=0;k<raw.length;k++)samples[offset++]=decode[raw[k]];
+      offset+=gap;
+    });
+    const node=context.createBufferSource();
+    node.buffer=buffer;
+    node.connect(context.destination);
+    node.onended=()=>{if(source===node){node.disconnect();source=null;halt()}};
+    source=node;
+    const start=context.currentTime;
+    node.start(start);
+    let current;
+    const follow=()=>{
+      if(node!==source)return;
+      while(cues.length&&cues[0].at<=context.currentTime-start){
+        const cue=cues.shift();
+        current?.classList.remove('hot');
+        current=target||(cue.selector&&document.querySelector(cue.selector));
+        if(current){current.classList.add('hot');current.scrollIntoView({block:'nearest'})}
+      }
+      if(cues.length)cueFrame=requestAnimationFrame(follow);
+    };
+    follow();
+    soundButton();
+  }catch(e){if(mine===ticket)audioError(e)}
+}
+function prefetch(){
+  if(navigator.connection?.saveData)return;
+  const keys=[...prompts().map(([key])=>key),'waitload','neterr'];
+  if(page==='phone')keys.push('d0','d1','d2','d3','d4','d5','d6','d7','d8','d9');
+  for(const key of keys)clip(full(key)).catch(()=>{});
+}
+function audioError(e){
+  console.error('Voice playback failed',e);
+  halt();
+  if(!$('error').hidden)return;
+  showError(tr('శబ్దం రావడం లేదు. మళ్ళీ వినండి లేదా సహాయం అడగండి.','आवाज़ नहीं आई। फिर सुनें या मदद लें।','Audio unavailable. Try Listen again or ask for help.'));
+}
+function showError(text){
+  $('error').hidden=false;
+  $('error').textContent=text;
+}
+const problems={
+  neterr:['ఇంటర్నెట్ లేదు. మళ్ళీ ప్రయత్నించండి.','इंटरनेट नहीं है। फिर से कोशिश करें।','No internet. Please try again.'],
+  noloc:['లొకేషన్ ఆన్ చేసి మళ్ళీ పిన్ నొక్కండి.','लोकेशन चालू करके फिर से पिन दबाएँ।','Turn on location and tap the pin again.'],
+  badphone:['ఈ నంబరు సరిగ్గా లేదు.','यह नंबर सही नहीं है।','That number is not right.'],
+  gone:['ఈ పనికి మనుషులు దొరికేశారు.','इस काम के लिए लोग मिल गए हैं।','This work is already filled.'],
+  limit:['ఈ రోజు చాలా సార్లు ప్రయత్నించారు. రేపు మళ్ళీ ప్రయత్నించండి.','आज बहुत बार कोशिश हो गई। कल फिर कोशिश करें।','Too many tries today. Please try again tomorrow.'],
+  oops:['ఏదో తప్పు జరిగింది. మళ్ళీ ప్రయత్నించండి.','कुछ गड़बड़ हो गई। फिर से कोशिश करें।','Something went wrong. Please try again.']
+};
+function fail(error){
+  const code=error?.code==='where'?'noloc':error?.code;
+  const key=Object.hasOwn(problems,code)?code:'oops';
+  if(key==='oops')console.error(error);
+  speak([[key,'#error']]);
+  showError(problems[key][lang]);
+}
+const problem=code=>Object.assign(new Error(code),{code});
+async function api(path,body){
+  let response;
+  try{
+    response=await fetch('/api/'+path,body===undefined?{headers:{accept:'application/json'}}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  }catch{throw problem('neterr')}
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw problem(data.error||'oops');
+  return data;
+}
+function locate(){
+  return new Promise((resolve,reject)=>{
+    if(!navigator.geolocation)return reject(problem('noloc'));
+    navigator.geolocation.getCurrentPosition(
+      p=>resolve({lat:p.coords.latitude,lon:p.coords.longitude}),
+      ()=>reject(problem('noloc')),
+      {enableHighAccuracy:true,timeout:20000,maximumAge:60000});
+  });
+}
+async function task(fn){
+  if(busy)return;
+  busy=true;
+  $('error').hidden=true;
+  $('status').hidden=false;
+  $('status').textContent=tr('కొంచెం ఆగండి…','थोड़ा रुकिए…','Please wait…');
+  $('choices').setAttribute('aria-busy','true');
+  speak(['waitload']);
+  let next;
+  try{next=await fn()}catch(e){next=()=>fail(e)}
+  busy=false;
+  $('status').hidden=true;
+  $('choices').removeAttribute('aria-busy');
+  next?.();
+}
+
+function row(action,picture,body,extra=''){
+  return button(action,'',art(picture)+`<span>${body}</span>`+svg('speaker'),extra);
+}
+function roleButton(worker){
+  const label=worker?tr('నాకు పని కావాలి','मुझे काम चाहिए','I want work'):tr('పనికి మనుషులు కావాలి','मुझे लोग चाहिए','I need workers');
+  return button(worker?'worker':'employer','choice '+(worker?'peach':'aqua'),art(worker?'worker':'pair')+`<span>${label}</span>`+svg('next','next'));
+}
+function price(n){
+  return button('pay'+n,'price',`<span aria-hidden="true" class="notes">${BILLS[n].map(k=>`<span class="note n${k}">₹${k}</span>`).join('')}</span><b>${money(n)}</b>`);
+}
+function ending(title,text,picture,buttons){
+  return [title,`<div class="end">${picture?art(picture):''}<p>${text}</p></div>`+buttons];
+}
+const homeButton=(cls='yes')=>button('reset',cls,svg('house')+homeLabel());
+function view(){
+  if(page==='jobs'&&!jobs.length)page='none';
+  idx=Math.min(idx,Math.max(0,jobs.length-1));
+  switch(page){
+    case 'start':return [tr('మీకు ఏం కావాలి?','आपको क्या चाहिए?','What do you need?'),
+      roleButton(true)+roleButton(false)+(posts.length?button('mine','wide',svg('pictures')+tr('నేను పెట్టిన పనులు','मेरे डाले काम','My posted work')):'')];
+    case 'trade':return [role==='W'?tr('మీరు ఏ పని చేస్తారు?','आप कौन सा काम करेंगे?','What work can you do?'):tr('ఏ పని చేయించాలి?','कौन सा काम करवाना है?','Which job needs doing?'),
+      `<div class="grid">${WORK.map((k,i)=>button(k,'tile '+tones[i],art(k)+labels[k][lang])).join('')}</div>`+
+      (role==='W'?button('all','wide',svg('pictures')+tr('అన్ని పనులు','सभी काम','All work')):'')];
+    case 'howMany':return [workName(work)+' · '+tr('ఎంత మంది?','कितने लोग?','How many people?'),
+      `<div class="nums">${['one','pair','three'].map((k,i)=>button('n'+(i+1),tones[i],art(k)+(i+1))).join('')}</div>`+
+      `<div class="nums more">${[4,5,6,8,10].map(n=>button('n'+n,'',svg('heads')+n)).join('')}</div>`];
+    case 'salary':return [tr('ఒక్కొక్కరికి రోజు కూలి?','एक का दिन का मेहनताना?','One day’s pay per person?'),
+      `<div class="prices">${PAY.map(price).join('')}</div>`];
+    case 'when':return [tr('పని ఎప్పుడు?','काम कब है?','When is the work?'),
+      ['today','tomorrow'].map((w,i)=>button(w,'choice '+(i?'blue':'butter'),art(w)+`<span>${dayName(w)}<small>${dateOf(w)}</small></span>`)).join('')];
+    case 'place':return role==='W'?[tr('దగ్గరలో పని','पास में काम','Work near you'),
+      button('locate','choice aqua',art('pin')+`<span>${tr('నా దగ్గర పని చూపించు','मेरे पास का काम दिखाओ','Show work near me')}</span>`+svg('next','next'))+
+      `<p class="hint">${tr('మీ లొకేషన్ ఎక్కడా దాచుకోము.','आपकी लोकेशन कहीं सेव नहीं होती।','Your location is never saved.')}</p>`]:
+      [tr('పని చోటు','काम की जगह','Where is the work?'),
+      button('locate','choice aqua',art('pin')+`<span>${tr('నేను పని చోటులో ఉన్నాను','मैं काम की जगह पर हूँ','I am at the work place')}</span>`+svg('next','next'))+
+      `<p class="hint">${tr('పనివాళ్లు ఈ చోటుకు వస్తారు.','कामगार इसी जगह आएँगे।','Workers will come to this place.')}</p>`];
+    case 'phone':return [tr('మీ ఫోన్ నంబరు','आपका फ़ोन नंबर','Your phone number'),
+      `<div class="dial" id="dial" aria-live="polite"></div><div class="keys">`+
+      [1,2,3,4,5,6,7,8,9].map(n=>button('d'+n,'',n)).join('')+
+      button('erase','no',svg('erase'),` aria-label="${tr('తుడిచేయి','मिटाएँ','Erase')}"`)+button('d0','',0)+
+      button('phoneok','yes',svg('tick'),` aria-label="${tr('సరే','ठीक है','Done')}"`)+`</div>`];
+    case 'review':return [tr('అన్నీ సరిగ్గా ఉన్నాయా?','सब सही है?','Is this right?'),
+      `<div class="slip">`+
+      row('hearJob',work,`<b>${workName(work)} × ${people}</b><small>${dayName(when)} · ${dateOf(when)}</small>`)+
+      row('hearPay','cash',`<b class="big">${money(pay)}</b><small>${tr('ఒక్కొక్కరికి','हर एक को','each')} · ${tr('మొత్తం','कुल','total')} ${money(pay*people)}</small>`)+
+      row('hearPlace','pin',`<b>${tr('మీరు ఉన్న చోటు','आपकी अभी की जगह','Where you are now')}</b><small>${tr('పనివాళ్లు ఇక్కడికి వస్తారు','कामगार यहाँ आएँगे','Workers come here')}</small>`)+
+      row('hearPhone','mobile',`<b>${phoneText(digits)}</b><small>${tr('ఫోన్ చేసే పనివాళ్లకు మాత్రమే కనిపిస్తుంది','सिर्फ़ फ़ोन करने वाले कामगारों को दिखेगा','Shown only to workers who call')}</small>`)+
+      `</div><div class="actions">${button('edit','',svg('arrow')+tr('మార్చు','बदलें','Change'))}${button('send','yes',svg('tick')+tr('పంపు','भेजें','Send'))}</div>`];
+    case 'jobs':{
+      const j=jobs[idx];
+      const number=revealed[j.id];
+      return [tr('దగ్గరలో పని','पास में काम','Work near you')+` · ${idx+1}/${jobs.length}`,
+        `<div class="slip">`+
+        row('hearJob',j.work,`<b>${workName(j.work)}</b><small>${headCount(j.people)} · ${dayName(j.when)}</small>`)+
+        row('hearPlace','pin',`<b>${kmText(j.km)}</b><small>${tr('మీ నుంచి దూరం','आपसे दूरी','from you')}</small>`)+
+        row('hearPay','cash',`<b class="big">${money(j.pay)}</b><small>${tr('ఒక రోజు కూలి','एक दिन की मज़दूरी','for the day')}</small>`)+
+        `</div>`+button('hearSafe','safe',svg('cross')+tr('పని కోసం ఎవరికీ డబ్బులు ఇవ్వకండి','काम के लिए किसी को पैसे न दें','Never pay anyone to get work'))+
+        `<div class="actions">${button('dir','',svg('map')+tr('దారి','रास्ता','Map'))}${button('call','yes call',svg('phone')+(number?`<span class="num">${phoneText(number)}</span>`:tr('ఫోన్','फ़ोन करें','Call')))}</div>`+
+        `<div class="actions">${button('report','no',svg('flag')+tr('మోసం','शिकायत','Report'))}${jobs.length>1?button('nextjob','',tr('తరువాత','अगला','Next')+svg('next')):''}</div>`];
+    }
+    case 'reportAsk':return [tr('ఈ పని మోసమా?','क्या यह काम धोखा है?','Is this work fake?'),
+      `<div class="end">${svg('flag','art flag')}<p>${tr('డబ్బులు అడిగినా, పని నిజం కాకపోయినా చెప్పండి.','पैसे माँगे या काम नकली हो तो बताएँ।','Tell us if it asks for money or is not real.')}</p></div>`+
+      `<div class="actions">${button('return','',svg('arrow')+goBack())}${button('confirmReport','no',svg('flag')+tr('ఫిర్యాదు','शिकायत करें','Report'))}</div>`];
+    case 'none':return ending(tr('ఇప్పుడు పని లేదు','अभी काम नहीं है','No work nearby now'),tr('కొంచెం సేపటి తర్వాత మళ్ళీ చూడండి.','थोड़ी देर बाद फिर देखें।','Please try again a little later.'),'worker',
+      button('again','yes',svg('again')+tr('మళ్ళీ చూడు','फिर देखें','Try again'))+homeButton(''));
+    case 'reported':return ending(tr('ధన్యవాదాలు','धन्यवाद','Thank you'),tr('ఈ పనిని మేము చూస్తాం.','हम इस काम की जाँच करेंगे।','We will check this work.'),'helper',
+      (jobs.length?button('return','yes',tr('తరువాత పని','अगला काम','Next job')+svg('next')):'')+homeButton(jobs.length?'':'yes'));
+    case 'live':return ending(tr('పని పంపాం','काम भेज दिया','Your work is live'),tr('దగ్గరలోని పనివాళ్లు మీకు ఫోన్ చేస్తారు.','पास के कामगार आपको फ़ोन करेंगे।','Workers nearby will call you.'),'pair',
+      button('close','yes',svg('tick')+tr('సరిపడా మనుషులు దొరికారు','पूरे लोग मिल गए','Enough people'),` data-id="${safeId(posts[0]?.id||'')}"`)+homeButton(''));
+    case 'closed':return ending(tr('అయిపోయింది','हो गया','Done'),tr('ఇక ఈ పని ఎవరికీ కనిపించదు.','अब यह काम किसी को नहीं दिखेगा।','Workers will no longer see this work.'),'pair',homeButton());
+    case 'mine':return [tr('నేను పెట్టిన పనులు','मेरे डाले काम','My posted work'),
+      mineJobs.length?mineJobs.map(m=>`<div class="slip">`+
+        row('hearMine',m.work,`<b>${workName(m.work)} × ${m.people}</b><small>${money(m.pay)} · ${dayName(m.when)} · ${Number(m.calls)} ${Number(m.calls)===1?tr('ఫోన్','फ़ोन','call'):tr('ఫోన్లు','फ़ोन','calls')}</small>`,` data-id="${safeId(m.id)}"`)+
+        (m.status==='open'?button('close','yes',svg('tick')+tr('సరిపడా మనుషులు దొరికారు','पूरे लोग मिल गए','Enough people'),` data-id="${safeId(m.id)}"`):
+        `<p class="pill">${m.status==='filled'?tr('అయిపోయింది','पूरा हुआ','Filled'):tr('తీసేశాం','हटाया गया','Removed')}</p>`)+`</div>`).join(''):
+        `<div class="end">${art('pair')}<p>${tr('ఇప్పుడు ఏ పనీ లేదు.','अभी कोई काम नहीं है।','Nothing posted right now.')}</p></div>`+homeButton()];
+    case 'help':return [tr('సహాయం','मदद','Help'),
+      `<div class="end">${art('helper')}<p>${role!=='E'?tr('పని బొమ్మ ఎంచుకోండి. లొకేషన్ ఇవ్వండి. పని ఇచ్చే వారికి ఫోన్ చేయండి.','काम की तस्वीर चुनें। लोकेशन दें। काम देने वाले को फ़ोन करें।','Pick your work. Share your location. Call the employer.'):''}`+
+      `${role===''?'<br>':''}${role!=='W'?tr('పని, మనుషులు, కూలి ఎంచుకోండి. చోటు, నంబరు ఇవ్వండి. పనివాళ్లు ఫోన్ చేస్తారు.','काम, लोग और मज़दूरी चुनें। जगह और नंबर दें। कामगार फ़ोन करेंगे।','Pick the work, people and pay. Share the place and number. Workers call you.'):''}</p></div>`+
+      (help?button('helpcall','yes',svg('phone')+tr('సహాయకుడికి ఫోన్','सहायक को फ़ोन करें','Call a helper')):'')+button('return','',svg('arrow')+goBack())];
+  }
+  return ['',''];
+}
+function updateDial(){
+  const shown=digits.padEnd(10,'·');
+  if($('dial'))$('dial').innerHTML=`<span>+91</span>${shown.slice(0,5)} ${shown.slice(5)}`;
+}
+function render(focus=true){
+  halt();
+  openedAt=performance.now();
+  document.documentElement.lang=languages[lang];
+  $('error').hidden=true;
+  $('free').textContent=tr('అందరికీ ఉచితం','सबके लिए मुफ़्त','Free for all');
+  $('langs').innerHTML=['తెలుగు','हिन्दी','English'].map((t,i)=>`<button type="button" lang="${languages[i]}" data-lang="${i}" aria-pressed="${i===lang}">${svg('speaker')}${t}</button>`).join('');
+  $('back').hidden=visited.length===0;
+  $('back').innerHTML=svg('arrow');
+  $('back').setAttribute('aria-label',goBack());
+  $('home').hidden=page==='start';
+  $('home').innerHTML=svg('house');
+  $('home').setAttribute('aria-label',homeLabel());
+  $('help').innerHTML=svg('phone')+tr('సహాయం కావాలి','मदद चाहिए','I need help');
+  $('help').parentElement.hidden=page==='help';
+  const [question,body]=view();
+  $('question').textContent=question;
+  $('choices').innerHTML=body;
+  updateDial();
+  if(focus){window.scrollTo(0,0);$('question').focus({preventScroll:true})}
+  prefetch();
+}
+const snapshot=()=>({page,role,work,people,pay,when,idx});
+function go(next,update={},how='push'){
+  if(how==='push'){visited.push(snapshot());history.pushState({adda:visited.length},'')}
+  if(how==='root')visited=[];
+  ({role,work,people,pay,when,idx}={role,work,people,pay,when,idx,...update});
+  page=next;render();speak();
+}
+function back(){
+  if(visited.length)history.back();
+}
+addEventListener('popstate',()=>{
+  if(busy){history.pushState({adda:visited.length},'');return}
+  if(!visited.length)return;
+  ({page,role,work,people,pay,when,idx}=visited.pop());
+  render();speak();
+});
+function reset(){
+  visited=[];role='';work='paint';people=1;pay=900;when='today';idx=0;jobs=[];page='start';
+  render();speak();
+}
+const findJobs=how=>task(async()=>{
+  loc=await locate();
+  const {jobs:list}=await api('jobs?'+new URLSearchParams({lat:loc.lat,lon:loc.lon,work}));
+  return ()=>{jobs=list.filter(j=>labels[j.work]);go(jobs.length?'jobs':'none',{idx:0},how)};
+});
+const employerPlace=()=>task(async()=>{
+  loc=await locate();
+  return ()=>go('phone');
+});
+function checkPhone(){
+  if(!validPhone(digits))return fail(problem('badphone'));
+  store.set('phone',digits);
+  go('review');
+}
+const postJob=()=>task(async()=>{
+  if(!loc)throw problem('noloc');
+  const posted=await api('jobs',{work,people,pay,when,lat:loc.lat,lon:loc.lon,phone:digits,lang:languages[lang],consent:true});
+  posts=[{id:posted.id,token:posted.token},...posts].slice(0,10);
+  store.set('mine',posts);
+  return ()=>go('live',{},'root');
+});
+function dial(phone){location.href='tel:+91'+phone}
+function callJob(){
+  const j=jobs[idx];
+  if(revealed[j.id]){dial(revealed[j.id]);return}
+  task(async()=>{
+    try{
+      const {phone}=await api(`jobs/${safeId(j.id)}/call`,{});
+      return ()=>{revealed[j.id]=phone;render(false);dial(phone)};
+    }catch(e){
+      if(e.code!=='gone')throw e;
+      return ()=>{jobs=jobs.filter(x=>x!==j);render(false);fail(e)};
+    }
+  });
+}
+function reportJob(){
+  const j=jobs[idx];
+  task(async()=>{
+    await api(`jobs/${safeId(j.id)}/report`,{});
+    return ()=>{jobs=jobs.filter(x=>x!==j);go('reported',{},'replace')};
+  });
+}
+const closeJob=id=>task(async()=>{
+  const post=posts.find(p=>p.id===id);
+  if(!post)throw problem('oops');
+  await api(`jobs/${safeId(id)}/close`,{token:post.token});
+  return ()=>{
+    if(page!=='mine')return go('closed',{},'root');
+    const m=mineJobs.find(x=>x.id===id);
+    if(m)m.status='filled';
+    render(false);speak(['closed']);
+  };
+});
+const openMine=()=>task(async()=>{
+  const {jobs:list}=await api('mine',{items:posts});
+  posts=posts.filter(p=>list.some(j=>j.id===p.id));
+  store.set('mine',posts);
+  return ()=>{mineJobs=list.filter(j=>labels[j.work]&&j.when!=='past');go('mine')};
+});
+function hear(action,b){
+  if(page==='jobs'){
+    const j=jobs[idx];
+    return {hearJob:[j.work,'n'+j.people,j.when],hearPlace:[kmKey(j.km),'dir'],hearPay:['w'+j.pay],hearSafe:['safe','first']}[action];
+  }
+  if(page==='mine'){
+    const m=mineJobs.find(x=>x.id===b.dataset.id);
+    return m?[m.work,'n'+m.people,'each'+m.pay,m.when]:[];
+  }
+  return {hearJob:[work,'n'+people,when],hearPay:['each'+pay],hearPlace:['come'],hearPhone:['consent']}[action];
+}
+function press(action,b){
+  $('error').hidden=true;
+  if(/^d\d$/.test(action)){
+    if(digits.length<10)digits+=action[1];
+    updateDial();speak([action],b);
+  }else if(action==='erase'){
+    digits=digits.slice(0,-1);updateDial();
+  }
+}
+$('langs').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  lang=Number(b.dataset.lang);first=false;store.set('lang',languages[lang]);render();speak();
+};
+$('sound').onclick=()=>{
+  if(source||pending){halt();return}
+  if(first){first=false;speak([['te:listen','[data-lang="0"]'],['hi:listen','[data-lang="1"]'],['en:listen','[data-lang="2"]']])}
+  else speak();
+};
+$('home').onclick=()=>{if(!busy)reset()};
+$('back').onclick=()=>{if(!busy)back()};
+$('help').onclick=()=>{if(!busy){first=false;go('help')}};
+$('choices').onclick=e=>{
+  const b=e.target.closest('button');if(!b||busy)return;
+  first=false;
+  const a=b.dataset.action;
+  if(e.detail>0&&['call','send','close','confirmReport'].includes(a)&&performance.now()-openedAt<650){speak();return}
+  if(a==='worker'||a==='employer')go('trade',{role:a==='worker'?'W':'E'});
+  else if(WORK.includes(a)||a==='all')go(role==='W'?'place':'howMany',{work:a==='all'?'':a});
+  else if(/^n\d+$/.test(a))go('salary',{people:Number(a.slice(1))});
+  else if(/^pay\d+$/.test(a))go('when',{pay:Number(a.slice(3))});
+  else if(a==='today'||a==='tomorrow')go('place',{when:a});
+  else if(a==='locate')role==='W'?findJobs('push'):employerPlace();
+  else if(a==='again')findJobs('replace');
+  else if(/^d\d$/.test(a)||a==='erase')press(a,b);
+  else if(a==='phoneok')checkPhone();
+  else if(a==='send')postJob();
+  else if(a==='edit'||a==='return')back();
+  else if(a==='call')callJob();
+  else if(a==='dir'){const j=jobs[idx];window.open(`https://www.google.com/maps/dir/?api=1&destination=${Number(j.lat)},${Number(j.lon)}`,'_blank','noopener')}
+  else if(a==='nextjob'){idx=(idx+1)%jobs.length;render();speak()}
+  else if(a==='report')go('reportAsk');
+  else if(a==='confirmReport')reportJob();
+  else if(a==='close')closeJob(b.dataset.id);
+  else if(a==='mine')openMine();
+  else if(a==='helpcall')dial(help);
+  else if(a==='reset')reset();
+  else if(a.startsWith('hear'))speak(hear(a,b),b);
+};
+document.addEventListener('keydown',e=>{
+  if(page!=='phone'||busy||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(/^\d$/.test(e.key))press('d'+e.key,document.querySelector(sel('d'+e.key)));
+  else if(e.key==='Backspace')press('erase');
+  else if(e.key==='Enter'&&(e.target.tagName!=='BUTTON'||digits.length===10&&/^d\d$/.test(e.target.dataset.action||'')))checkPhone();
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)halt()});
+render(false);
+api('config').then(c=>{help=c.help||'';if(page==='help')render(false)}).catch(()=>{});
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
