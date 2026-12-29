@@ -19,11 +19,17 @@ does not ask for GPS or send your details anywhere. Use either action at any
 time; there is no worker or employer registration. Tap **Edit details** to
 correct a name or number. This does not switch users or change previous jobs.
 
+**Navigation** — use the arrow or browser Back to return one step. Browser
+Forward revisits a screen without submitting it. The house starts over. You can
+leave a pending search; a late result won't pull you back. Wait for confirmation
+when sending, accepting, closing or reporting work.
+
 **Post work** — pick the work picture → how many people → daily pay per
 person → today or tomorrow → tap the pin at the work place → check the saved
 mobile and other details → send. Pick a suggested rate or tap the pencil **Enter amount** to enter
-₹1–₹99,999 in whole rupees. On the review screen, **Edit pay** changes the rate and
-recalculates the total before sending. **My posted work** shows how many workers have
+₹1–₹99,999 in whole rupees. On the review screen, **Change** returns to work
+type. **Edit pay** changes only the rate and recalculates the total before
+sending. **My posted work** shows how many workers have
 accepted. Tap a shared name to call that person, **Refresh** for an update,
 or **Enough people** to close early.
 
@@ -82,7 +88,8 @@ those on iPhone, use separate storage. Use the same installation for ongoing wor
   still count without a contact. Job and contact access ends at the end of the
   work day (India time); the next POST deletes expired jobs, contacts,
   reservations, reports and counters.
-* Anyone can report fake work; posts reported by 3 different people are hidden.
+* Reporting removes the job from your results until you reload the app.
+  Posts reported by 3 different people are hidden for everyone.
 * Abuse limits per network per day: 5 posts, 40 calls, 20 acceptance attempts,
   40 receipt lookups, 60 management requests, 10 reports; at most 3 open posts
   per phone number. Limits use a one-way daily hash of the network address, deleted the
@@ -125,6 +132,10 @@ npm test                        # API tests
 
 `npm run dev -- --memory` keeps the database in memory; set `HELP_PHONE` in the
 environment to try the help call button.
+
+Optional browser regression tests: with Playwright and its Chromium browser
+available, run `node --test tests/navigation.cjs` after building. They load the
+built page with simulated responses, without contacting production.
 
 Edit the page in [`src/index.html`](src/index.html) and the service worker in
 [`src/sw.js`](src/sw.js), then run the build. Never edit the generated files in

@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#086145">
 <meta name="description" content="Free daily work near you. Workers and employers at the morning adda, in Telugu, Hindi and English, by voice and pictures.">
-<meta name="build" content="053ec0f558">
+<meta name="build" content="f2b1de0e2d">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -18,6 +18,7 @@ body{margin:0;background:#e1efe8;color:var(--ink);font:600 18px/1.4 system-ui,"N
 .app{margin:clamp(0px,3vh,32px) auto;width:min(100%,550px);background:var(--cream);padding:18px 22px;border-radius:32px;box-shadow:0 20px 68px #123d3520;display:flex;flex-direction:column;gap:14px}
 button{display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;touch-action:manipulation;color:inherit;background:white;border:2px solid var(--line);font:inherit;line-height:1.4;padding:8px;border-radius:18px;min-height:55px;min-width:0;-webkit-tap-highlight-color:transparent;box-shadow:0 3px 0 #143c3316}
 button:active{transform:translateY(2px);box-shadow:none}
+button:disabled{opacity:.55;cursor:wait}
 button:focus-visible,summary:focus-visible{outline:4px solid #a52b1d;outline-offset:3px}
 @media(hover:hover){button:hover{border-color:var(--ink)}}
 svg{flex:none;width:29px;height:29px;display:block}
@@ -297,9 +298,10 @@ const savedPosts=()=>store.get('mine',[]).filter(p=>p&&typeof p.id==='string'&&t
 let lang=languages.indexOf(store.get('lang',''));
 const first0=lang<0;
 if(lang<0)lang=/^hi\b/i.test(navigator.language||'')?1:0;
-let profile=savedProfile(),draft=null,posts=savedPosts(),postAttempt=null;
+let profile=savedProfile(),draft=null,posts=savedPosts(),postAttempt=null,liveId='';
 let page=profile?'start':'profile',role='',work='paint',people=1,when='today',idx=0;
-let visited=[],first=first0,help='',busy=false,loc=null,jobs=[],mineJobs=[],revealed={};
+let trail=[],depth=0,landing=null,first=first0,help='',busy=false,reading=null,loc=null,jobs=[],mineJobs=[],revealed={};
+const reported=new Set();
 let pay=0,payDraft='';
 let currentDay=indiaDay();
 const places=()=>store.get('places',[]).filter(p=>p&&p.day>=indiaDay()&&typeof p.id==='string'&&typeof p.key==='string');
@@ -505,21 +507,38 @@ function locate(){
       {enableHighAccuracy:true,timeout:20000,maximumAge:60000});
   });
 }
-async function task(fn){
+function taskControls(lock){
+  for(const b of document.querySelectorAll('#langs button,#back,#home,#help'))b.disabled=lock;
+}
+function endTask(){
+  busy=false;
+  reading=null;
+  taskControls(false);
+  $('status').hidden=true;
+  $('choices').removeAttribute('aria-busy');
+}
+function canLeave(){
+  if(landing!==null)return false;
+  if(reading)endTask();
+  return !busy;
+}
+async function task(fn,cancellable=false){
   if(busy)return;
   busy=true;
+  if(cancellable)reading=fn;
+  else taskControls(true);
   $('error').hidden=true;
   $('status').hidden=false;
   $('status').textContent=tr('కొంచెం ఆగండి…','थोड़ा रुकिए…','Please wait…');
   $('choices').setAttribute('aria-busy','true');
   halt();
   let next;
-  try{next=await fn()}catch(e){next=()=>fail(e)}
-  busy=false;
-  $('status').hidden=true;
-  $('choices').removeAttribute('aria-busy');
+  try{next=await fn(()=>reading===fn)}catch(e){next=()=>fail(e)}
+  if(cancellable&&reading!==fn)return;
+  endTask();
   if(!syncProfile()&&!checkDay())next?.();
 }
+const readTask=fn=>task(fn,true);
 
 function row(action,picture,body,extra=''){
   return button(action,'',art(picture)+`<span>${body}</span>`+svg('speaker'),extra);
@@ -633,7 +652,7 @@ function view(){
       (jobs.length?button('return','yes',tr('తరువాత పని','अगला काम','Next job')+svg('next')):'')+homeButton(jobs.length?'':'yes'));
     case 'live':return ending(tr('పని పంపాం','काम भेज दिया','Your work is live'),tr('దగ్గరలోని పనివాళ్లు మీకు ఫోన్ చేస్తారు.','पास के कामगार आपको फ़ोन करेंगे।','Workers nearby will call you.'),'pair',
       button('mine','wide',svg('pictures')+tr('నేను పెట్టిన పనులు','मेरे डाले काम','My posted work'))+
-      button('close','yes',svg('tick')+tr('సరిపడా మనుషులు దొరికారు','पूरे लोग मिल गए','Enough people'),` data-id="${safeId(postAttempt.keys.id)}"`)+homeButton(''));
+      button('close','yes',svg('tick')+tr('సరిపడా మనుషులు దొరికారు','पूरे लोग मिल गए','Enough people'),` data-id="${safeId(liveId)}"`)+homeButton(''));
     case 'closed':return ending(tr('అయిపోయింది','हो गया','Done'),tr('ఇక ఈ పని ఎవరికీ కనిపించదు.','अब यह काम किसी को नहीं दिखेगा।','Workers will no longer see this work.'),'pair',homeButton());
     case 'mine':return [tr('నేను పెట్టిన పనులు','मेरे डाले काम','My posted work'),
       mineJobs.length?mineJobs.map(m=>`<div class="slip">`+
@@ -681,7 +700,7 @@ function readAmount(){
 function checkAmount(){
   if(!validPayDraft())return fail(problem('badpay'));
   pay=Number(payDraft);
-  if(visited.at(-1)?.page==='review')back();
+  if(trail[depth-1]?.page==='review')back();
   else go('when');
 }
 function render(focus=true){
@@ -691,7 +710,7 @@ function render(focus=true){
   $('error').hidden=true;
   $('free').textContent=tr('అందరికీ ఉచితం','सबके लिए मुफ़्त','Free for all');
   $('langs').innerHTML=['తెలుగు','हिन्दी','English'].map((t,i)=>`<button type="button" lang="${languages[i]}" data-lang="${i}" aria-pressed="${i===lang}">${t}</button>`).join('');
-  $('back').hidden=visited.length===0;
+  $('back').hidden=depth===0;
   $('back').innerHTML=svg('arrow');
   $('back').setAttribute('aria-label',goBack());
   $('home').hidden=page==='start'||!profile;
@@ -718,28 +737,68 @@ function render(focus=true){
   prefetch();
   if(unreadable.size)showError(problems.storage[lang],'storage');
 }
-const snapshot=()=>({page,role,work,people,when,idx});
+// Keep screen data in memory. Browser history holds only this document's step numbers.
+const visit=performance.timeOrigin;
+history.scrollRestoration='manual';
+history.replaceState({visit,adda:0},'');
+const snapshot=()=>({page,role,work,people,when,idx,day:currentDay,
+  jobId:['jobs','acceptAsk','reportAsk'].includes(page)?jobs[idx]?.id:null});
 function go(next,update={},how='push'){
-  if(how==='push'){visited.push(snapshot());history.pushState({adda:visited.length},'')}
-  if(how==='root')visited=[];
+  if(how==='root')return reset(next);
+  if(how==='push'){
+    trail[depth]=snapshot();
+    history.pushState({visit,adda:++depth},'');
+  }
+  trail.length=depth;
   ({role,work,people,when,idx}={role,work,people,when,idx,...update});
   page=next;render();
 }
 function back(){
-  if(visited.length)history.back();
+  if(depth&&canLeave())history.back();
 }
-addEventListener('popstate',()=>{
-  if(busy){history.pushState({adda:visited.length},'');return}
-  if(!visited.length)return;
+function revisit(screen){
+  const target=trail.findIndex(s=>s.page===screen);
+  if(target<0)return fail(problem('oops'));
+  history.go(target-depth);
+}
+addEventListener('popstate',({state})=>{
+  if(state?.visit!==visit)return;
+  const target=state.adda;
+  if(target===depth)return;
+  if(landing!==null&&target===0){
+    const next=landing;
+    landing=null;busy=false;depth=0;
+    return reset(next);
+  }
+  if(!trail[target]||!canLeave()){history.go(depth-target);return}
+  trail[depth]=snapshot();
   if(page==='amount')payDraft=String(pay||'');
   if(page==='profile')draft=null;
-  if(page==='mine')mineJobs=[];
-  ({page,role,work,people,when,idx}=visited.pop());
+  depth=target;
+  const saved=trail[depth];
+  ({page,role,work,people,when,idx}=saved);
+  if(saved.day!==currentDay&&role==='E'&&['place','review'].includes(page))return revisit('when');
+  if(saved.day!==currentDay&&page==='when')trail.length=depth;
+  if(saved.jobId){
+    idx=jobs.findIndex(j=>j.id===saved.jobId);
+    if(idx<0)return reset('gone');
+  }
   render();
 });
-function reset(){
-  visited=[];role='';work='paint';people=1;pay=0;payDraft='';when='today';idx=0;
-  draft=null;postAttempt=null;loc=null;jobs=[];mineJobs=[];revealed={};posts=savedPosts();
+function reset(next='start'){
+  // Rewind completed or abandoned flows so Back never reopens a submission.
+  if(depth){
+    if(landing===null){landing=next;busy=true;halt();history.go(-depth)}
+    return;
+  }
+  trail=[];
+  if(next!=='start'){
+    const previousRole=role;
+    page='start';role='';
+    return go(next,{role:previousRole,idx:0});
+  }
+  role='';work='paint';people=1;pay=0;payDraft='';when='today';idx=0;
+  draft=null;postAttempt=null;liveId='';loc=null;jobs=[];mineJobs=[];revealed={};posts=savedPosts();
   page=profile?'start':'profile';
   render();
 }
@@ -753,19 +812,31 @@ function syncProfile(){
 function checkDay(){
   if(currentDay===indiaDay())return false;
   currentDay=indiaDay();
-  reset();
   try{expireJobs()}catch(e){fail(e)}
+  posts=savedPosts();
+  const screen=page==='help'?trail[depth-1]?.page:page;
+  if(['profile','trade','howMany','salary','amount','when'].includes(screen)){
+    trail.length=depth;
+    if(page==='when')render();
+    return page==='when';
+  }
+  if(role==='E'&&['place','review'].includes(screen)){
+    revisit('when');
+    return true;
+  }
+  reset();
   return true;
 }
-async function nearby(){
-  const {jobs:list}=await api('jobs?'+new URLSearchParams({lat:loc.lat,lon:loc.lon,work}));
+async function nearby(position=loc){
+  const {jobs:list}=await api('jobs?'+new URLSearchParams({lat:position.lat,lon:position.lon,work}));
   const own=new Set([...acceptedWork(),...savedPosts()].map(p=>p.id));
-  return list.filter(j=>WORK.includes(j.work)&&!own.has(j.id));
+  return list.filter(j=>WORK.includes(j.work)&&!own.has(j.id)&&!reported.has(j.id));
 }
-const findJobs=how=>task(async()=>{
-  loc=await locate();
-  const list=await nearby();
-  return ()=>{jobs=list;go(jobs.length?'jobs':'none',{idx:0},how)};
+const findJobs=how=>readTask(async current=>{
+  const position=await locate();
+  if(!current())return;
+  const list=await nearby(position);
+  return ()=>{loc=position;jobs=list;go(jobs.length?'jobs':'none',{idx:0},how)};
 });
 function noLongerOpen(){
   delete revealed[jobs[idx].id];
@@ -798,9 +869,9 @@ async function refreshJobs(){
     }
   }finally{refreshing=false}
 }
-const employerPlace=()=>task(async()=>{
-  loc=await locate();
-  return ()=>go('review');
+const employerPlace=()=>readTask(async()=>{
+  const position=await locate();
+  return ()=>{loc=position;go('review')};
 });
 function savePosts(list){
   store.set('mine',list);
@@ -826,7 +897,11 @@ const postJob=()=>task(async()=>{
     savePosts(otherPosts());
     throw e;
   }
-  return ()=>go('live',{},'root');
+  return ()=>{
+    liveId=keys.id;
+    postAttempt=null;
+    go('live',{},'root');
+  };
 });
 function dial(phone){
   if(!validPhone(phone))return fail(problem('badphone'));
@@ -834,7 +909,7 @@ function dial(phone){
 }
 function callJob(){
   const j=jobs[idx];
-  task(async()=>{
+  readTask(async()=>{
     try{
       const {phone}=await api(`jobs/${safeId(j.id)}/call`,{});
       if(!validPhone(phone))throw problem('badphone');
@@ -924,7 +999,13 @@ function reportJob(){
   const j=jobs[idx];
   task(async()=>{
     await api(`jobs/${safeId(j.id)}/report`,{});
-    return ()=>{jobs=jobs.filter(x=>x!==j);go('reported',{},'replace')};
+    return ()=>{
+      reported.add(j.id);
+      jobs=jobs.filter(x=>x.id!==j.id);
+      if(idx>=jobs.length)idx=0;
+      trail[depth-1].jobId=jobs[idx]?.id;
+      go('reported',{},'replace');
+    };
   });
 }
 const closeJob=id=>task(async()=>{
@@ -950,7 +1031,7 @@ async function loadMine(){
     ...j,contacts:(j.contacts||[]).filter(c=>validName(c.name)&&validPhone(c.phone))
   }));
 }
-const openMine=()=>task(async()=>{
+const openMine=()=>readTask(async()=>{
   const list=await loadMine();
   return ()=>{mineJobs=list;go('mine',{},page==='start'?'push':'replace')};
 });
@@ -980,8 +1061,20 @@ function press(action){
   field.focus({preventScroll:true});
   readAmount();
 }
+// A second tap can land on a different button drawn under the same finger.
+let lastTap;
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b||!e.detail)return;
+  const screen=page==='jobs'?jobs[idx]?.id:page;
+  if(lastTap&&lastTap.button!==b&&lastTap.screen!==screen&&e.timeStamp-lastTap.time<330&&
+     Math.hypot(e.clientX-lastTap.x,e.clientY-lastTap.y)<24){
+    e.preventDefault();e.stopPropagation();return;
+  }
+  lastTap={button:b,screen,time:e.timeStamp,x:e.clientX,y:e.clientY};
+},true);
 $('langs').onclick=e=>{
-  const b=e.target.closest('button');if(!b||busy)return;
+  const b=e.target.closest('button');if(!b||!canLeave())return;
   lang=Number(b.dataset.lang);first=false;render();
   try{store.set('lang',languages[lang])}catch(error){fail(error)}
 };
@@ -993,11 +1086,11 @@ $('sound').onclick=()=>{
   if(first){first=false;speak([['te:listen','[data-lang="0"]'],['hi:listen','[data-lang="1"]'],['en:listen','[data-lang="2"]']])}
   else speak();
 };
-$('home').onclick=()=>{if(!busy)reset()};
-$('back').onclick=()=>{if(!busy)back()};
-$('help').onclick=()=>{if(!busy){first=false;go('help')}};
+$('home').onclick=()=>{if(canLeave())reset()};
+$('back').onclick=back;
+$('help').onclick=()=>{if(canLeave()){first=false;go('help')}};
 $('choices').onclick=e=>{
-  const b=e.target.closest('button');if(!b||busy||syncProfile()||checkDay())return;
+  const b=e.target.closest('button');if(!b||busy||landing!==null||syncProfile()||checkDay())return;
   first=false;
   const a=b.dataset.action;
   if(e.detail>0&&['call','callWorker','send','close','confirmReport','confirmAccept','payment'].includes(a)&&performance.now()-openedAt<650)return;
@@ -1014,7 +1107,8 @@ $('choices').onclick=e=>{
   else if(a==='again')findJobs('replace');
   else if(/^d\d$/.test(a)||a==='erase')press(a);
   else if(a==='send')postJob();
-  else if(a==='edit'||a==='return')back();
+  else if(a==='edit')revisit('trade');
+  else if(a==='return')back();
   else if(a==='call')callJob();
   else if(a==='callWorker')dial(mineJobs.find(j=>j.id===b.dataset.id)?.contacts[b.dataset.index]?.phone);
   else if(a==='accept')go('acceptAsk');
