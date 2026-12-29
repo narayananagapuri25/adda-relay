@@ -1,7 +1,7 @@
 // Adda Relay API. Runs as a Cloudflare Pages Function with a D1 database bound as DB.
 export const WORK = ['paint', 'clean', 'move', 'build'];
 export const PEOPLE = [1, 2, 3, 4, 5, 6, 8, 10];
-export const PAY = [500, 600, 700, 800, 900, 1000, 1200, 1500];
+export const MAX_PAY = 99_999;
 export const LANGS = ['te', 'hi', 'en'];
 export const LIMITS = { post: 5, call: 40, accept: 20, report: 10, mine: 60 };
 export const RADIUS_KM = 10;
@@ -149,7 +149,8 @@ async function postJob(db, request, env, today, tomorrow, now) {
   const lat = Number(body.lat);
   const lon = Number(body.lon);
   const phone = normalizePhone(body.phone);
-  if (!WORK.includes(body.work) || !PEOPLE.includes(body.people) || !PAY.includes(body.pay)) throw new Problem(400, 'bad');
+  if (!WORK.includes(body.work) || !PEOPLE.includes(body.people)) throw new Problem(400, 'bad');
+  if (!Number.isInteger(body.pay) || body.pay < 1 || body.pay > MAX_PAY) throw new Problem(400, 'badpay');
   if (!['today', 'tomorrow'].includes(body.when) || !LANGS.includes(body.lang)) throw new Problem(400, 'bad');
   if (body.consent !== true) throw new Problem(400, 'consent');
   if (!inIndia(lat, lon)) throw new Problem(400, 'where');

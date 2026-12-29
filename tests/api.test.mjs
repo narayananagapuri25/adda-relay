@@ -43,6 +43,27 @@ test('employer posts and a nearby worker sees the job without the phone number',
   assert.deepEqual((await call('GET', '/api/jobs?lat=17.70&lon=78.42')).body.jobs, [], 'about 24 km away');
 });
 
+test('custom daily pay is the same for nearby workers and the employer, including both limits', async () => {
+  for (const pay of [1, 50, 750, 1350, 2250, 99_999]) {
+    const { call } = setup();
+    const post = await call('POST', '/api/jobs', job({ pay }));
+    assert.equal(post.status, 201);
+    const near = await call('GET', '/api/jobs?lat=17.49&lon=78.42');
+    const mine = await call('POST', '/api/mine', { items: [post.body] });
+    assert.equal(near.body.jobs[0].pay, pay);
+    assert.equal(mine.body.jobs[0].pay, pay);
+  }
+});
+
+test('rejects missing, non-numeric, fractional and out-of-range daily pay', async () => {
+  const { call } = setup();
+  for (const pay of [undefined, null, '', '850', true, 0, -1, 750.5, 100_000, Number.MAX_SAFE_INTEGER]) {
+    const result = await call('POST', '/api/jobs', job({ pay }));
+    assert.deepEqual([result.status, result.body], [400, { error: 'badpay' }], String(pay));
+  }
+  assert.deepEqual((await call('GET', '/api/jobs?lat=17.49&lon=78.42')).body.jobs, []);
+});
+
 test('jobs are listed today first, then by distance, and disappear after their day', async () => {
   const { call } = setup();
   const far = await call('POST', '/api/jobs', job({ lat: 17.53, phone: '9000000001' }));
@@ -141,7 +162,6 @@ test('rejects bad input, cross-site posts and missing consent', async () => {
   const cases = [
     [job({ work: 'cook' }), 'bad'],
     [job({ people: 7 }), 'bad'],
-    [job({ pay: 50 }), 'bad'],
     [job({ when: 'yesterday' }), 'bad'],
     [job({ lang: 'fr' }), 'bad'],
     [job({ consent: false }), 'consent'],

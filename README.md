@@ -13,8 +13,10 @@ prompt in **Telugu, Hindi and English**, and every choice is one big button.
 
 **Employer (needs workers)** — pick the work picture → how many people → daily pay per
 person → today or tomorrow → tap the pin at the work place → type a phone number →
-check and send. **My posted work** shows how many workers have accepted out of the
-original total. Tap **Refresh** for an update, or **Enough people** to close early.
+check and send. Pick a suggested rate or tap the pencil **Enter amount** to enter
+₹1–₹99,999 in whole rupees. On the review screen, **Edit pay** changes the rate and
+recalculates the total before sending. **My posted work** shows how many workers have
+accepted. Tap **Refresh** for an update, or **Enough people** to close early.
 
 **Worker (wants work)** — pick the work picture (or all work) → tap the pin. The app
 shows work within 10 km, nearest first, today before tomorrow. Each card can be read
@@ -35,6 +37,18 @@ filled job. Each browser saves a random key per job to make retries safe. This
 does not verify a person's identity across devices or confirm that a call connected.
 
 Work types: painting, cleaning, moving things, building helper.
+
+## Installing and returning
+
+Open the site and choose **Install app** or **Add to Home Screen** in your browser.
+On each fresh start, choose **I want work** or **I need workers**. One installation
+can do both. There is no account, and an employer's phone number is not a login.
+
+The app remembers the language, employer phone number, private keys to manage posts,
+and accepted work on this browser or installation. Anyone sharing it can access
+those records. There is no sync or recovery on another phone, in another browser
+profile, or after clearing site data. Some home-screen installations, including
+those on iPhone, use separate storage. Use the same installation for ongoing work.
 
 ## Safety and privacy
 
@@ -96,8 +110,9 @@ inline script and style.
 
 All spoken prompts are listed in [`tools/speech.json`](tools/speech.json) as
 `key: [Telugu, Hindi, English]`. They were generated offline once and are committed as
-small `.voice` files (12 kHz, 8-bit log-companded mono, about 8 MB in total), so the
-site needs no speech service and no build step.
+small `.voice` files (12 kHz, 8-bit log-companded mono, about 10 MB in total), so the
+site needs no speech service and no build step. Suggested rates have full recordings;
+other amounts are announced in rupees, digit by digit, in the selected language.
 
 To change or add a prompt:
 

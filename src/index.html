@@ -63,6 +63,8 @@ main,#choices{display:grid;gap:12px;min-width:0}
 .slip button{text-align:left;justify-content:flex-start;box-shadow:none;background:transparent;border:0;width:100%;border-radius:10px;padding:6px;gap:12px;min-height:56px}
 .slip button+button,.slip button+.pill{border-top:1px solid var(--line)}
 .slip [data-action=hearPay]{background:#daf4e7}
+.payRow{display:flex;gap:6px}
+.slip [data-action=customPay]{flex:none;flex-direction:column;justify-content:center;width:auto;min-width:60px;gap:2px;font-size:.88rem;background:#fff2b9;border:2px solid #ddbd55}
 .hot{outline:4px solid #9c3f07;outline-offset:1px;box-shadow:0 0 0 6px #ffdd82}
 .slip .art{width:56px;height:48px}
 .slip [data-action^=hear]>svg:last-child{margin-left:auto;width:22px;color:#31594f}
@@ -93,6 +95,8 @@ main,#choices{display:grid;gap:12px;min-width:0}
 .pill{margin:0;padding:10px 6px;text-align:center;color:var(--shade);font-size:1rem}
 .dial{display:flex;align-items:center;justify-content:center;gap:12px;font-size:1.7rem;font-weight:800;letter-spacing:.05em;background:white;border:2px solid var(--line);border-radius:18px;min-height:64px;font-variant-numeric:tabular-nums}
 .dial span{color:var(--shade);font-size:1.2rem}
+#amount{width:7ch;min-width:0;border:0;border-bottom:2px solid var(--jade);font:inherit;text-align:center;color:var(--ink);background:transparent}
+#payTotal{min-height:1.4em;text-align:center;font-weight:800}
 .keys{display:grid;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
 .keys button{font-size:1.8rem;font-weight:800;min-height:58px}
 .foot{justify-content:center;margin-top:auto}
@@ -124,6 +128,7 @@ a{color:#075540}
   <symbol id="map" viewBox="0 0 32 32"><path d="M2 7l9-4 10 4 9-4v22l-9 4-10-4-9 4Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M11 3v22m10-18v22" stroke="currentColor" stroke-width="2"/></symbol>
   <symbol id="flag" viewBox="0 0 32 32"><path d="M7 30V3" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M8 4h18l-4 6 4 6H8Z" fill="currentColor"/></symbol>
   <symbol id="erase" viewBox="0 0 32 32"><path d="M11 6h18v20H11L2 16Z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/><path d="m15 11 10 10m0-10L15 21" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
+  <symbol id="pencil" viewBox="0 0 32 32"><path d="M4 21 22 3l7 7-18 18-9 2z" fill="#ffd155" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="m18 7 7 7M4 21l7 7" stroke="currentColor" stroke-width="2.5"/></symbol>
   <symbol id="again" viewBox="0 0 32 32"><path d="M26 16a10 10 0 1 1-3-7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M25 3v8h-8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="heads" viewBox="0 0 32 32"><g fill="currentColor"><circle cx="16" cy="9" r="5"/><path d="M6 28q0-10 10-10t10 10Z"/><circle cx="5.5" cy="13" r="3.5"/><circle cx="26.5" cy="13" r="3.5"/></g></symbol>
   <symbol id="pictures" viewBox="0 0 32 32"><path d="M4 4h9v9H4zm15 0h9v9h-9zM4 19h9v9H4zm15 0h9v9h-9z" fill="currentColor"/></symbol>
@@ -214,6 +219,7 @@ a{color:#075540}
 </div>
 <details lang="en"><summary>About · Privacy · Safety · Credits</summary>
   <p><b>Free for everyone.</b> Adda Relay has no fees, ads, sign-up or commission. It only helps workers and employers find each other and talk on the phone. It does not employ anyone, check anyone, or handle wages.</p>
+  <p><b>One app, both roles.</b> Choose I want work or I need workers each time. Installing the app does not create an account. Use the same browser or installation to return to your jobs. Anyone sharing it can see them. Clearing site data or changing phones can remove your access.</p>
   <p><b>Safety.</b> Never pay anyone money to get work. Agree the work, hours and pay on the phone before you travel. Go with someone you trust if unsure. In an emergency, call 112. Use the red flag to report fake work or anyone asking for money; posts reported by three people are hidden.</p>
   <p><b>Accepting work.</b> Speak to the employer first. Call does not book a place. Once you agree, tap Accept work and confirm for one person. Your browser saves the work details and map under My accepted work. When the last place is taken, the job stops appearing in searches.</p>
   <p><b>Pay.</b> The employer pays you directly. Tap I got paid only after receiving your wages. The checkmark is a reminder on this browser until the work day ends. It does not send money or notify the employer.</p>
@@ -243,8 +249,9 @@ const store={
 let lang=languages.indexOf(store.get('lang',''));
 const first0=lang<0;
 if(lang<0)lang=/^hi\b/i.test(navigator.language||'')?1:0;
-let page='start',role='',work='paint',people=1,pay=900,when='today',idx=0;
+let page='start',role='',work='paint',people=1,when='today',idx=0;
 let visited=[],first=first0,help='',busy=false,loc=null,jobs=[],mineJobs=[],revealed={};
+let pay=0,payDraft='';
 let digits=String(store.get('phone','')).replace(/\D/g,'').slice(0,10);
 let posts=(store.get('mine',[])||[]).filter(p=>p&&typeof p.id==='string'&&typeof p.token==='string');
 const indiaDay=(offset=0)=>new Date(Date.now()+19800000+offset*86400000).toISOString().slice(0,10);
@@ -289,6 +296,10 @@ const kmKey=km=>km<1?'km0':'km'+Math.min(10,Math.round(km));
 const kmText=km=>(km<1?'< 1':Math.round(km))+' '+tr('కి.మీ.','कि.मी.','km');
 const phoneText=p=>`+91 ${p.slice(0,5)} ${p.slice(5)}`;
 const validPhone=p=>/^[6-9]\d{9}$/.test(p)&&!/^(\d)\1{9}$/.test(p);
+const payQuestion=()=>tr('ఒక్కొక్కరికి రోజు కూలి?','एक का दिन का मेहनताना?','One day’s pay per person?');
+const validPayDraft=()=>/^\d{1,5}$/.test(payDraft)&&Number(payDraft)>0;
+const payKeys=(n,prefix='w')=>PAY.includes(n)?[prefix+n]:['dailyPay',...Array.from(String(n),d=>'d'+d)];
+const payPrompts=(n,prefix,target)=>payKeys(n,prefix).map(k=>[k,target]);
 
 function prompts(){
   const j=jobs[idx];
@@ -296,13 +307,14 @@ function prompts(){
     case 'start':return [['free','#free'],['worker',sel('worker')],['employer',sel('employer')],...(acceptedWork().length?[['myWork',sel('myWork')]]:[]),...(posts.length?[['mine',sel('mine')]]:[]),['assist','#help']];
     case 'trade':return [['jobs'+role],...WORK.map(k=>[k,sel(k)]),...(role==='W'?[['all',sel('all')]]:[])];
     case 'howMany':return [[work],['number'],...PEOPLE.map(n=>['n'+n,sel('n'+n)])];
-    case 'salary':return [['n'+people],['rate'],...PAY.map(n=>['each'+n,sel('pay'+n)])];
+    case 'salary':return [['n'+people],['rate'],['customPay',sel('customPay')],...PAY.map(n=>['each'+n,sel('pay'+n)])];
+    case 'amount':return [['enterPay','#amount'],...(validPayDraft()?payPrompts(Number(payDraft),'each','#amount'):[])];
     case 'when':return [['when'],['today',sel('today')],['tomorrow',sel('tomorrow')]];
     case 'place':return [['where'+role,sel('locate')]];
     case 'phone':return [['phone','#dial']];
-    case 'review':return [[work,sel('hearJob')],['n'+people,sel('hearJob')],[when,sel('hearJob')],['each'+pay,sel('hearPay')],['come',sel('hearPlace')],['consent',sel('hearPhone')],['post',sel('send')],['edit',sel('edit')]];
-    case 'jobs':return j?[[j.work,sel('hearJob')],['n'+j.people,sel('hearJob')],[j.when,sel('hearJob')],[kmKey(j.km),sel('hearPlace')],['w'+j.pay,sel('hearPay')],['call',sel('call')],['first',sel('call')],['accept',sel('accept')],['dir',sel('dir')],['safe',sel('hearSafe')],...(jobs.length>1?[['nextjob',sel('nextjob')]]:[]),['report',sel('report')]]:[['none']];
-    case 'acceptAsk':return [[j.work],[j.when],['w'+j.pay],['agree',sel('confirmAccept')]];
+    case 'review':return [[work,sel('hearJob')],['n'+people,sel('hearJob')],[when,sel('hearJob')],...payPrompts(pay,'each',sel('hearPay')),['customPay',sel('customPay')],['come',sel('hearPlace')],['consent',sel('hearPhone')],['post',sel('send')],['edit',sel('edit')]];
+    case 'jobs':return j?[[j.work,sel('hearJob')],['n'+j.people,sel('hearJob')],[j.when,sel('hearJob')],[kmKey(j.km),sel('hearPlace')],...payPrompts(j.pay,'w',sel('hearPay')),['call',sel('call')],['first',sel('call')],['accept',sel('accept')],['dir',sel('dir')],['safe',sel('hearSafe')],...(jobs.length>1?[['nextjob',sel('nextjob')]]:[]),['report',sel('report')]]:[['none']];
+    case 'acceptAsk':return [[j.work],[j.when],...payPrompts(j.pay),['agree',sel('confirmAccept')]];
     case 'accepted':case 'myWork':return [[page],...acceptedWork().flatMap(p=>{
       const item=`[data-id="${safeId(p.id)}"]`;
       return [...receiptKeys(p).map(k=>[k,sel('hearReceipt')+item]),['dir',sel('receiptMap')+item],[p.paid?'paid':'gotPaid',sel('payment')+item]];
@@ -385,7 +397,7 @@ async function speak(items=prompts(),target=null){
 function prefetch(){
   if(navigator.connection?.saveData)return;
   const keys=[...prompts().map(([key])=>key),'waitload','neterr'];
-  if(page==='phone')keys.push('d0','d1','d2','d3','d4','d5','d6','d7','d8','d9');
+  if(page==='phone'||page==='amount')keys.push('d0','d1','d2','d3','d4','d5','d6','d7','d8','d9');
   if(page==='accepted'||page==='myWork')keys.push('paid','gotPaid');
   for(const key of keys)clip(full(key)).catch(()=>{});
 }
@@ -403,6 +415,7 @@ const problems={
   neterr:['ఇంటర్నెట్ లేదు. మళ్ళీ ప్రయత్నించండి.','इंटरनेट नहीं है। फिर से कोशिश करें।','No internet. Please try again.'],
   noloc:['లొకేషన్ ఆన్ చేసి మళ్ళీ పిన్ నొక్కండి.','लोकेशन चालू करके फिर से पिन दबाएँ।','Turn on location and tap the pin again.'],
   badphone:['ఈ నంబరు సరిగ్గా లేదు.','यह नंबर सही नहीं है।','That number is not right.'],
+  badpay:['₹1 నుంచి ₹99,999 వరకు పూర్తి రూపాయలు ఇవ్వండి.','₹1 से ₹99,999 तक पूरे रुपये लिखें।','Enter ₹1 to ₹99,999 in whole rupees.'],
   gone:['ఈ పనికి మనుషులు దొరికేశారు.','इस काम के लिए लोग मिल गए हैं।','This work is already filled.'],
   limit:['ఈ రోజు చాలా సార్లు ప్రయత్నించారు. రేపు మళ్ళీ ప్రయత్నించండి.','आज बहुत बार कोशिश हो गई। कल फिर कोशिश करें।','Too many tries today. Please try again tomorrow.'],
   oops:['ఏదో తప్పు జరిగింది. మళ్ళీ ప్రయత్నించండి.','कुछ गड़बड़ हो गई। फिर से कोशिश करें।','Something went wrong. Please try again.']
@@ -459,19 +472,24 @@ function roleButton(worker){
 function price(n){
   return button('pay'+n,'price',`<span aria-hidden="true" class="notes">${BILLS[n].map(k=>`<span class="note n${k}">₹${k}</span>`).join('')}</span><b>${money(n)}</b>`);
 }
+function keypad(done){
+  return `<div class="keys">`+[1,2,3,4,5,6,7,8,9].map(n=>button('d'+n,'',n)).join('')+
+    button('erase','no',svg('erase'),` aria-label="${tr('తుడిచేయి','मिटाएँ','Erase')}"`)+button('d0','',0)+
+    button(done,'yes',svg('tick'),` aria-label="${tr('సరే','ठीक है','Done')}"`)+`</div>`;
+}
 function ending(title,text,picture,buttons){
   return [title,`<div class="end">${picture?art(picture):''}<p>${text}</p></div>`+buttons];
 }
 const homeButton=(cls='yes')=>button('reset',cls,svg('house')+homeLabel());
 const receiptWhen=p=>p.day===indiaDay()?'today':'tomorrow';
-const receiptKeys=p=>[p.work,receiptWhen(p),'w'+p.pay];
+const receiptKeys=p=>[p.work,receiptWhen(p),...payKeys(p.pay)];
 function paymentButton(p){
   const content=p.paid
     ?svg('tick')+tr('కూలి అందింది','मज़दूरी मिली','Paid')+`<small>${svg('arrow')}${tr('వెనక్కి','वापस लें','Undo')}</small>`
     :art('cash')+tr('నాకు కూలి అందింది','मुझे मज़दूरी मिल गई','I got paid');
   return button('payment','payment',content,` data-id="${safeId(p.id)}" aria-pressed="${!!p.paid}"`);
 }
-const mineKeys=m=>[m.work,m.when,'each'+m.pay,...(m.status==='open'?['places','n'+(m.people-m.accepted)]:['gone'])];
+const mineKeys=m=>[m.work,m.when,...payKeys(m.pay,'each'),...(m.status==='open'?['places','n'+(m.people-m.accepted)]:['gone'])];
 function callButton(j){
   const number=revealed[j.id];
   return button('call','yes call',svg('phone')+(number?`<span class="num">${phoneText(number)}</span>`:tr('ఫోన్','फ़ोन करें','Call')));
@@ -488,8 +506,12 @@ function view(){
     case 'howMany':return [workName(work)+' · '+tr('ఎంత మంది?','कितने लोग?','How many people?'),
       `<div class="nums">${['one','pair','three'].map((k,i)=>button('n'+(i+1),tones[i],art(k)+(i+1))).join('')}</div>`+
       `<div class="nums more">${[4,5,6,8,10].map(n=>button('n'+n,'',svg('heads')+n)).join('')}</div>`];
-    case 'salary':return [tr('ఒక్కొక్కరికి రోజు కూలి?','एक का दिन का मेहनताना?','One day’s pay per person?'),
+    case 'salary':return [payQuestion(),
+      button('customPay','wide butter',svg('pencil')+'₹ '+tr('కూలి రాయండి','रकम लिखें','Enter amount'))+
       `<div class="prices">${PAY.map(price).join('')}</div>`];
+    case 'amount':return [payQuestion(),
+      `<div class="dial">₹<input id="amount" inputmode="none" autocomplete="off" aria-labelledby="question"></div>`+
+      (people>1?`<div id="payTotal" aria-live="polite"></div>`:'')+keypad('payok')];
     case 'when':return [tr('పని ఎప్పుడు?','काम कब है?','When is the work?'),
       ['today','tomorrow'].map((w,i)=>button(w,'choice '+(i?'blue':'butter'),art(w)+`<span>${dayName(w)}<small>${dateOf(w)}</small></span>`)).join('')];
     case 'place':return role==='W'?[tr('దగ్గరలో పని','पास में काम','Work near you'),
@@ -499,14 +521,12 @@ function view(){
       button('locate','choice aqua',art('pin')+`<span>${tr('నేను పని చోటులో ఉన్నాను','मैं काम की जगह पर हूँ','I am at the work place')}</span>`+svg('next','next'))+
       `<p class="hint">${tr('పనివాళ్లు ఈ చోటుకు వస్తారు.','कामगार इसी जगह आएँगे।','Workers will come to this place.')}</p>`];
     case 'phone':return [tr('మీ ఫోన్ నంబరు','आपका फ़ोन नंबर','Your phone number'),
-      `<div class="dial" id="dial" aria-live="polite"></div><div class="keys">`+
-      [1,2,3,4,5,6,7,8,9].map(n=>button('d'+n,'',n)).join('')+
-      button('erase','no',svg('erase'),` aria-label="${tr('తుడిచేయి','मिटाएँ','Erase')}"`)+button('d0','',0)+
-      button('phoneok','yes',svg('tick'),` aria-label="${tr('సరే','ठीक है','Done')}"`)+`</div>`];
+      `<div class="dial" id="dial" aria-live="polite"></div>`+keypad('phoneok')];
     case 'review':return [tr('అన్నీ సరిగ్గా ఉన్నాయా?','सब सही है?','Is this right?'),
       `<div class="slip">`+
       row('hearJob',work,`<b>${workName(work)} × ${people}</b><small>${dayName(when)} · ${dateOf(when)}</small>`)+
-      row('hearPay','cash',`<b class="big">${money(pay)}</b><small>${tr('ఒక్కొక్కరికి','हर एक को','each')} · ${tr('మొత్తం','कुल','total')} ${money(pay*people)}</small>`)+
+      `<div class="payRow">`+row('hearPay','cash',`<b class="big">${money(pay)}</b><small>${tr('ఒక్కొక్కరికి','हर एक को','each')} · ${tr('మొత్తం','कुल','total')} ${money(pay*people)}</small>`)+
+      button('customPay','',svg('pencil')+tr('కూలి మార్చు','रकम बदलें','Edit pay'))+`</div>`+
       row('hearPlace','pin',`<b>${tr('మీరు ఉన్న చోటు','आपकी अभी की जगह','Where you are now')}</b><small>${tr('పనివాళ్లు ఇక్కడికి వస్తారు','कामगार यहाँ आएँगे','Workers come here')}</small>`)+
       row('hearPhone','mobile',`<b>${phoneText(digits)}</b><small>${tr('ఫోన్ చేసే పనివాళ్లకు మాత్రమే కనిపిస్తుంది','सिर्फ़ फ़ोन करने वाले कामगारों को दिखेगा','Shown only to workers who call')}</small>`)+
       `</div><div class="actions">${button('edit','',svg('arrow')+tr('మార్చు','बदलें','Change'))}${button('send','yes',svg('tick')+tr('పంపు','भेजें','Send'))}</div>`];
@@ -566,6 +586,23 @@ function updateDial(){
   const shown=digits.padEnd(10,'·');
   if($('dial'))$('dial').innerHTML=`<span>+91</span>${shown.slice(0,5)} ${shown.slice(5)}`;
 }
+function showTotal(){
+  if($('payTotal'))$('payTotal').textContent=validPayDraft()?`${money(payDraft)} × ${people} = ${money(Number(payDraft)*people)}`:'';
+}
+function readAmount(digit,b){
+  payDraft=$('amount').value;
+  $('error').hidden=true;
+  showTotal();
+  if(payDraft&&!validPayDraft())return fail(problem('badpay'));
+  if(/^\d$/.test(digit))speak(['d'+digit],b);
+  else halt();
+}
+function checkAmount(){
+  if(!validPayDraft())return fail(problem('badpay'));
+  pay=Number(payDraft);
+  if(visited.at(-1)?.page==='review')back();
+  else go('when');
+}
 function render(focus=true){
   halt();
   openedAt=performance.now();
@@ -585,14 +622,19 @@ function render(focus=true){
   $('question').textContent=question;
   $('choices').innerHTML=body;
   updateDial();
-  if(focus){window.scrollTo(0,0);$('question').focus({preventScroll:true})}
+  if(page==='amount'){
+    $('amount').value=payDraft;
+    $('amount').oninput=e=>readAmount(e.data,e.target);
+    showTotal();
+  }
+  if(focus){window.scrollTo(0,0);($('amount')||$('question')).focus({preventScroll:true})}
   prefetch();
 }
-const snapshot=()=>({page,role,work,people,pay,when,idx});
+const snapshot=()=>({page,role,work,people,when,idx});
 function go(next,update={},how='push'){
   if(how==='push'){visited.push(snapshot());history.pushState({adda:visited.length},'')}
   if(how==='root')visited=[];
-  ({role,work,people,pay,when,idx}={role,work,people,pay,when,idx,...update});
+  ({role,work,people,when,idx}={role,work,people,when,idx,...update});
   page=next;render();speak();
 }
 function back(){
@@ -601,11 +643,12 @@ function back(){
 addEventListener('popstate',()=>{
   if(busy){history.pushState({adda:visited.length},'');return}
   if(!visited.length)return;
-  ({page,role,work,people,pay,when,idx}=visited.pop());
+  if(page==='amount')payDraft=String(pay||'');
+  ({page,role,work,people,when,idx}=visited.pop());
   render();speak();
 });
 function reset(){
-  visited=[];role='';work='paint';people=1;pay=900;when='today';idx=0;jobs=[];page='start';
+  visited=[];role='';work='paint';people=1;pay=0;payDraft='';when='today';idx=0;jobs=[];page='start';
   render();speak();
 }
 async function nearby(){
@@ -727,7 +770,7 @@ const openMine=()=>task(async()=>{
 function hear(action,b){
   if(page==='jobs'){
     const j=jobs[idx];
-    return {hearJob:[j.work,'n'+j.people,j.when],hearPlace:[kmKey(j.km),'dir'],hearPay:['w'+j.pay],hearSafe:['safe','first']}[action];
+    return {hearJob:[j.work,'n'+j.people,j.when],hearPlace:[kmKey(j.km),'dir'],hearPay:payKeys(j.pay),hearSafe:['safe','first']}[action];
   }
   if(page==='mine'){
     const m=mineJobs.find(x=>x.id===b.dataset.id);
@@ -737,10 +780,20 @@ function hear(action,b){
     const p=acceptedWork().find(p=>p.id===b.dataset.id);
     return p?receiptKeys(p):['gone'];
   }
-  return {hearJob:[work,'n'+people,when],hearPay:['each'+pay],hearPlace:['come'],hearPhone:['consent']}[action];
+  return {hearJob:[work,'n'+people,when],hearPay:payKeys(pay,'each'),hearPlace:['come'],hearPhone:['consent']}[action];
 }
 function press(action,b){
   $('error').hidden=true;
+  if(page==='amount'){
+    const field=$('amount');
+    const digit=action==='erase'?'':action[1];
+    let start=field.selectionStart;
+    const end=field.selectionEnd;
+    if(!digit&&start===end)start=Math.max(0,start-1);
+    field.setRangeText(digit,start,end,'end');
+    field.focus({preventScroll:true});
+    return readAmount(digit,b);
+  }
   if(/^d\d$/.test(action)){
     if(digits.length<10)digits+=action[1];
     updateDial();speak([action],b);
@@ -768,7 +821,9 @@ $('choices').onclick=e=>{
   if(a==='worker'||a==='employer')go('trade',{role:a==='worker'?'W':'E'});
   else if(WORK.includes(a)||a==='all')go(role==='W'?'place':'howMany',{work:a==='all'?'':a});
   else if(/^n\d+$/.test(a))go('salary',{people:Number(a.slice(1))});
-  else if(/^pay\d+$/.test(a))go('when',{pay:Number(a.slice(3))});
+  else if(/^pay\d+$/.test(a)){pay=Number(a.slice(3));go('when')}
+  else if(a==='customPay'){payDraft=page==='review'?String(pay):'';go('amount');$('amount').select()}
+  else if(a==='payok')checkAmount();
   else if(a==='today'||a==='tomorrow')go('place',{when:a});
   else if(a==='locate')role==='W'?findJobs('push'):employerPlace();
   else if(a==='again')findJobs('replace');
@@ -796,7 +851,9 @@ $('choices').onclick=e=>{
   else if(a.startsWith('hear'))speak(hear(a,b),b);
 };
 document.addEventListener('keydown',e=>{
-  if(page!=='phone'||busy||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(busy||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(page==='amount'&&e.target===$('amount')&&e.key==='Enter'){e.preventDefault();checkAmount();return}
+  if(page!=='phone')return;
   if(/^\d$/.test(e.key))press('d'+e.key,document.querySelector(sel('d'+e.key)));
   else if(e.key==='Backspace')press('erase');
   else if(e.key==='Enter'&&(e.target.tagName!=='BUTTON'||digits.length===10&&/^d\d$/.test(e.target.dataset.action||'')))checkPhone();

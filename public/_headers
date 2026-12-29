@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-60qQPRvVoD23X62/1D4LvOE/13BVmWBtK6D35vcioWA='; style-src 'sha256-j7Oi42uevCn6sd2wOuLE1kOfBHb7lWdGS1vW10jhYN0='; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-6LDQlnNSuy92x4bKL4nrZGhXHS2LRjh2aTaID8gc5F0='; style-src 'sha256-FVGWsw2Czx5psy7tviuZDPyXXPENFA8WQdYIovFQz6c='; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()
