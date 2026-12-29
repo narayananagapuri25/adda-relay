@@ -13,11 +13,21 @@ prompt in **Telugu, Hindi and English**, and every choice is one big button.
 
 **Employer (needs workers)** — pick the work picture → how many people → daily pay per
 person → today or tomorrow → tap the pin at the work place → type a phone number →
-check and send. The post is live until it is marked filled or the day ends.
+check and send. **My posted work** shows how many workers have accepted out of the
+original total. Tap **Refresh** for an update, or **Enough people** to close early.
 
 **Worker (wants work)** — pick the work picture (or all work) → tap the pin. The app
 shows work within 10 km, nearest first, today before tomorrow. Each card can be read
-aloud. One tap calls the employer; another opens directions in Google Maps.
+aloud. **Call** contacts the employer but does not reserve work. Agree on pay, hours
+and the location first. Tap **Accept work** and then **Yes, I'll come** to take one
+place. **My accepted work** on this browser keeps the work, pay, day and map.
+
+For a two-person job, the first acceptance leaves one place for other workers.
+The last acceptance closes the job and clears the employer's number in the same
+D1 transaction. New searches exclude it immediately. Open job cards refresh every
+15 seconds while visible and when the worker returns. A stale card cannot book a
+filled job. Each browser saves a random key per job to make retries safe. This
+does not verify a person's identity across devices or confirm that a call connected.
 
 Work types: painting, cleaning, moving things, building helper.
 
@@ -27,10 +37,11 @@ Work types: painting, cleaning, moving things, building helper.
   get work*, and the About section gives the emergency number 112.
 * Workers' locations are used only to search and are never stored.
 * An employer's number is shown only to a worker who taps **Call**, and is erased when
-  the employer taps **Enough people**. All posts and abuse counters are deleted after
-  the work day (India time).
+  the last place is taken or the employer taps **Enough people**. The server keeps a
+  hash of each reservation key, not a worker's number. Jobs expire at the end of the
+  work day (India time). The next POST clears expired posts, reservations and counters.
 * Anyone can report fake work; posts reported by 3 different people are hidden.
-* Abuse limits per network per day: 5 posts, 40 calls, 10 reports; at most 3 open posts
+* Abuse limits per network per day: 5 posts, 40 calls, 20 acceptance attempts, 10 reports; at most 3 open posts
   per phone number. Limits use a one-way daily hash of the network address, deleted the
   next day.
 * Strict Content-Security-Policy, no third-party scripts, fonts, trackers or cookies.

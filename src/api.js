@@ -3,7 +3,7 @@ export const WORK = ['paint', 'clean', 'move', 'build'];
 export const PEOPLE = [1, 2, 3, 4, 5, 6, 8, 10];
 export const PAY = [500, 600, 700, 800, 900, 1000, 1200, 1500];
 export const LANGS = ['te', 'hi', 'en'];
-export const LIMITS = { post: 5, call: 40, report: 10, mine: 60 };
+export const LIMITS = { post: 5, call: 40, accept: 20, report: 10, mine: 60 };
 export const RADIUS_KM = 10;
 export const MAX_OPEN_PER_PHONE = 3;
 export const HIDE_AT_REPORTS = 3;
@@ -24,8 +24,10 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS hits(key TEXT PRIMARY KEY, count INTEGER NOT NULL, day TEXT NOT NULL)',
   'CREATE INDEX IF NOT EXISTS hits_day ON hits(day)',
   'CREATE TABLE IF NOT EXISTS reports(job_id TEXT NOT NULL, who TEXT NOT NULL, PRIMARY KEY(job_id, who))',
+  'CREATE TABLE IF NOT EXISTS acceptances(job_id TEXT NOT NULL, worker TEXT NOT NULL, PRIMARY KEY(job_id, worker))',
 ];
 const ready = new WeakMap();
+const acceptedCount = '(SELECT COUNT(*) FROM acceptances WHERE job_id = jobs.id)';
 
 class Problem extends Error {
   constructor(status, code) {
@@ -111,6 +113,7 @@ async function limit(db, action, who, today) {
 function cleanup(db, today) {
   return db.batch([
     db.prepare('DELETE FROM reports WHERE job_id IN (SELECT id FROM jobs WHERE day < ?)').bind(today),
+    db.prepare('DELETE FROM acceptances WHERE job_id IN (SELECT id FROM jobs WHERE day < ?)').bind(today),
     db.prepare('DELETE FROM jobs WHERE day < ?').bind(today),
     db.prepare('DELETE FROM hits WHERE day < ?').bind(today),
   ]);
@@ -126,7 +129,7 @@ async function listJobs(db, url, today, tomorrow) {
   const dLon = RADIUS_KM / (111.2 * Math.cos((lat * Math.PI) / 180));
   const { results } = await db
     .prepare(
-      `SELECT id, work, people, pay, day, lat, lon FROM jobs
+      `SELECT id, work, people - ${acceptedCount} AS people, pay, day, lat, lon FROM jobs
        WHERE status = 'open' AND day IN (?, ?) AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?
        AND (? = '' OR work = ?) LIMIT 500`,
     )
@@ -190,6 +193,33 @@ async function callJob(db, request, env, id, today) {
   return json({ phone: row.phone });
 }
 
+async function acceptJob(db, request, env, id, today) {
+  const { worker, agreed } = await readBody(request);
+  if (agreed !== true) throw new Problem(400, 'consent');
+  if (typeof worker !== 'string' || !/^[\w-]{24,64}$/.test(worker)) throw new Problem(400, 'bad');
+  const key = await sha256(`${id}|${worker}`);
+  await limit(db, 'accept', await visitor(request, env, today), today);
+
+  // D1 runs a batch in one transaction. The last place and phone removal must commit together.
+  const [, , receipt] = await db.batch([
+    db.prepare(
+      `INSERT OR IGNORE INTO acceptances(job_id, worker)
+       SELECT id, ? FROM jobs WHERE id = ? AND status = 'open' AND day >= ? AND ${acceptedCount} < people`,
+    ).bind(key, id, today),
+    db.prepare(
+      `UPDATE jobs SET status = 'filled', phone = ''
+       WHERE id = ? AND status = 'open' AND ${acceptedCount} = people`,
+    ).bind(id),
+    db.prepare(
+      `SELECT day FROM jobs JOIN acceptances ON job_id = jobs.id
+       WHERE jobs.id = ? AND worker = ? AND day >= ? AND status IN ('open', 'filled')`,
+    ).bind(id, key, today),
+  ]);
+  // A retry after a lost response returns the original reservation, even for the last place.
+  if (!receipt.results.length) throw new Problem(410, 'gone');
+  return json({ ok: true, day: receipt.results[0].day });
+}
+
 async function reportJob(db, request, env, id, today) {
   const who = await visitor(request, env, today);
   await limit(db, 'report', who, today);
@@ -230,7 +260,8 @@ async function mine(db, request, env, today) {
   for (const item of items) {
     if (typeof item?.id !== 'string' || typeof item?.token !== 'string') continue;
     const job = await db
-      .prepare('SELECT id, work, people, pay, day, calls, status FROM jobs WHERE id = ? AND token_hash = ?')
+      .prepare(`SELECT id, work, people, ${acceptedCount} AS accepted, pay, day, calls, status
+                FROM jobs WHERE id = ? AND token_hash = ?`)
       .bind(item.id, await sha256(item.token))
       .first();
     if (job) {
@@ -268,11 +299,12 @@ export async function handle(request, env, now = Date.now()) {
       if (request.method !== 'POST') throw new Problem(405, 'method');
       return await mine(db, request, env, today);
     }
-    const match = path.match(/^\/api\/jobs\/([\w-]{6,40})\/(call|report|close)$/);
+    const match = path.match(/^\/api\/jobs\/([\w-]{6,40})\/(call|accept|report|close)$/);
     if (match) {
       if (request.method !== 'POST') throw new Problem(405, 'method');
       const [, id, action] = match;
       if (action === 'call') return await callJob(db, request, env, id, today);
+      if (action === 'accept') return await acceptJob(db, request, env, id, today);
       if (action === 'report') return await reportJob(db, request, env, id, today);
       return await closeJob(db, request, id);
     }

@@ -70,7 +70,57 @@ test('calling reveals the number and counts calls until the employer closes the 
   assert.deepEqual([gone.status, gone.body], [410, { error: 'gone' }]);
   assert.deepEqual((await call('GET', `/api/jobs?lat=${HYD.lat}&lon=${HYD.lon}`)).body.jobs, []);
   const mine = await call('POST', '/api/mine', { items: [posted, { id: 'missing1', token: 'x' }] });
-  assert.deepEqual(mine.body.jobs, [{ id: posted.id, work: 'paint', people: 3, pay: 900, calls: 1, status: 'filled', when: 'today' }]);
+  assert.deepEqual(mine.body.jobs, [{ id: posted.id, work: 'paint', people: 3, accepted: 0, pay: 900, calls: 1, status: 'filled', when: 'today' }]);
+});
+
+test('only one worker can take the last place, and a retry never takes another', async () => {
+  const { call, env } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job({ people: 2 }));
+  const path = `/api/jobs/${post.id}`;
+  const accept = (worker, options) => call('POST', `${path}/accept`, { worker, agreed: true }, options);
+  const near = async () => (await call('GET', '/api/jobs?lat=17.49&lon=78.42')).body.jobs;
+  const mine = async () => (await call('POST', '/api/mine', { items: [post] })).body.jobs[0];
+  const first = crypto.randomUUID();
+  const receipt = await accept(first);
+  assert.equal(receipt.status, 200);
+  assert.deepEqual(receipt.body, { ok: true, day: '2026-06-10' });
+  assert.equal((await accept(first, { ip: '10.0.0.2' })).status, 200);
+  assert.equal((await near())[0].people, 1);
+  assert.equal((await mine()).accepted, 1);
+  assert.equal((await call('POST', `${path}/call`)).status, 200);
+
+  const rivals = [crypto.randomUUID(), crypto.randomUUID()];
+  const results = await Promise.all(rivals.map(worker => accept(worker)));
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 410]);
+  assert.equal((await accept(rivals[results.findIndex(r => r.status === 200)])).status, 200);
+  assert.deepEqual(await near(), []);
+  assert.equal((await call('POST', `${path}/call`)).status, 410);
+  const filled = await mine();
+  assert.deepEqual([filled.people, filled.accepted, filled.status], [2, 2, 'filled']);
+  assert.equal((await env.DB.prepare('SELECT phone FROM jobs WHERE id = ?').bind(post.id).first()).phone, '');
+});
+
+test('one-person work disappears on acceptance; closed, removed and expired jobs reject late workers', async () => {
+  const { call, env } = setup();
+  const post = async () => (await call('POST', '/api/jobs', job({ people: 1 }))).body;
+  const accept = (p, options) => call('POST', `/api/jobs/${p.id}/accept`, { worker: crypto.randomUUID(), agreed: true }, options);
+  const solo = await post();
+  assert.equal((await call('POST', `/api/jobs/${solo.id}/accept`, { worker: crypto.randomUUID() })).status, 400);
+  assert.equal((await call('POST', `/api/jobs/${solo.id}/accept`, { agreed: true })).status, 400);
+  assert.equal((await accept(solo)).status, 200);
+  assert.deepEqual((await call('GET', '/api/jobs?lat=17.49&lon=78.42')).body.jobs, []);
+  assert.equal((await accept(solo)).status, 410);
+  const closed = await post();
+  await call('POST', `/api/jobs/${closed.id}/close`, { token: closed.token });
+  assert.equal((await accept(closed)).status, 410);
+  const removed = await post();
+  for (const ip of ['10.0.0.1', '10.0.0.2', '10.0.0.3']) {
+    await call('POST', `/api/jobs/${removed.id}/report`, {}, { ip });
+  }
+  assert.equal((await accept(removed)).status, 410);
+  const expired = await post();
+  assert.equal((await accept(expired, { now: NOW + 86400000 })).status, 410);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM acceptances').first()).n, 0);
 });
 
 test('three different reporters hide a job; repeat reports from one visitor count once', async () => {
