@@ -169,7 +169,8 @@ test('only the correct post key gets contacts; receipt recovery, retries and exp
   await call('POST', `${path}/close`, { token: post.token });
   const receipt = await call('POST', `${path}/receipt`, { worker });
   assert.equal(receipt.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(receipt.body, { day: istDay(NOW), days: 1, work: 'paint', pay: 900, lat: 17.485, lon: 78.414, places: 1 });
+  assert.deepEqual(receipt.body, { day: istDay(NOW), days: 1, work: 'paint', pay: 900, lat: 17.485, lon: 78.414, places: 1,
+    paid: false, paymentVersion: 0 });
   assert.deepEqual((await mine([post])).body.jobs[0].contacts, owner.body.jobs[0].contacts);
   const tomorrow = { now: NOW + 86400000 };
   assert.deepEqual((await mine([post], tomorrow)).body.jobs, []);
@@ -183,13 +184,20 @@ test('upgrading the existing reservation schema keeps old places without inventi
   const first = claim();
   const path = `/api/jobs/${post.id}/accept`;
   await call('POST', path, first);
-  // Simulate the previous release: reservations exist but there is no contact table.
-  env.DB.db.exec('DROP TABLE acceptance_contacts');
+  // These reservations predate both contact sharing and online payment marks.
+  env.DB.db.exec(`DROP TABLE acceptance_contacts;
+    ALTER TABLE acceptances DROP COLUMN paid;
+    ALTER TABLE acceptances DROP COLUMN payment_version;`);
   env.DB = Object.create(env.DB);
   assert.equal((await call('POST', path, first)).status, 200);
+  const receipt = await call('POST', `/api/jobs/${post.id}/receipt`, { worker: first.worker });
+  assert.deepEqual([receipt.body.paid, receipt.body.paymentVersion], [false, 0]);
+  const mark = await call('POST', `/api/jobs/${post.id}/payment`, { worker: first.worker, paid: true, paymentVersion: 0 });
+  assert.equal(mark.body.paid, true);
   assert.equal((await call('POST', path, claim({ name: "A. O'Neil", phone: '8000000002' }))).status, 200);
   const [saved] = (await call('POST', '/api/mine', { items: [post] })).body.jobs;
   assert.equal(saved.accepted, 2);
+  assert.equal(saved.paymentLocked, true);
   assert.deepEqual(saved.contacts, [{ name: "A. O'Neil", phone: '8000000002', places: 1 }]);
 });
 
@@ -254,6 +262,104 @@ test('a group can give back all its places without disturbing another booking or
   assert.equal((await request('withdraw', key)).status, 200);
   assert.equal((await owner()).accepted, 3);
   assert.equal((await request('receipt', { worker: fresh.worker })).body.places, 2);
+});
+
+test('Paid locks the group and the employer, not other workers; retries and stale Undo do not unlock it', async () => {
+  const { call } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job());
+  const path = `/api/jobs/${post.id}`;
+  const request = (action, body) => call('POST', `${path}/${action}`, body);
+  const owner = async () => (await call('POST', '/api/mine', { items: [post] })).body.jobs[0];
+  const team = claim({ places: 2 });
+  const other = claim({ phone: '8000000002' });
+  for (const w of [team, other]) await request('accept', w);
+  const mark = (paid, paymentVersion, worker = team.worker) => request('payment', { worker, paid, paymentVersion });
+  assert.equal((await mark(true, 0, post.token)).status, 404);
+  assert.equal((await mark('true', 0)).status, 400);
+  assert.equal((await mark(true, -1)).status, 400);
+  const paid = await mark(true, 0);
+  assert.deepEqual([paid.status, paid.body.paid, paid.body.paymentVersion], [200, true, 1]);
+  assert.deepEqual((await mark(true, 0)).body, paid.body);
+  assert.deepEqual((await request('receipt', team)).body, paid.body);
+  assert.equal((await request('receipt', other)).body.paid, false);
+  for (const [action, body] of [['withdraw', team], ['cancel', { ...post, accepted: 3 }], ['delete', post]]) {
+    const blocked = await request(action, body);
+    assert.deepEqual([blocked.status, blocked.body], [409, { error: 'paymentLocked' }]);
+  }
+  const locked = await owner();
+  assert.deepEqual([locked.paymentLocked, locked.accepted, locked.contacts.length], [true, 3, 2]);
+  assert.ok(locked.contacts.every(c => !('paid' in c || 'paymentVersion' in c)));
+  assert.equal((await request('withdraw', other)).status, 200);
+  assert.equal((await mark(true, 0, other.worker)).body.error, 'withdrawn');
+  const { job: publicJob } = (await call('GET', path)).body;
+  assert.equal(publicJob.people, 1);
+  assert.doesNotMatch(JSON.stringify(publicJob), /payment|paid|worker/i);
+  assert.equal((await request('close', post)).status, 200);
+  assert.equal((await request('cancel', { ...post, accepted: 2 })).body.error, 'paymentLocked');
+  assert.equal((await mark(false, 1)).body.paid, false);
+  assert.equal((await mark(true, 2)).body.paymentVersion, 3);
+  const late = await mark(false, 1);
+  assert.deepEqual([late.status, late.body.error, late.body.paid, late.body.paymentVersion], [409, 'paymentChanged', true, 3]);
+  assert.equal((await request('withdraw', team)).body.error, 'paymentLocked');
+  assert.equal((await mark(false, 3)).body.paid, false);
+  assert.ok(!(await owner()).paymentLocked);
+  assert.equal((await request('withdraw', team)).status, 200);
+  assert.equal((await owner()).accepted, 0);
+});
+
+test('only the last paid booking being undone allows the employer to cancel', async () => {
+  const { call } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job({ when: 'tomorrow' }));
+  const action = (name, data) => call('POST', `/api/jobs/${post.id}/${name}`, data);
+  const bookings = [claim(), claim({ phone: '8000000002' })];
+  const set = (w, paid) => action('payment', { worker: w.worker, paid, paymentVersion: paid ? 0 : 1 });
+  for (const w of bookings) {
+    await action('accept', w);
+    assert.equal((await set(w, true)).status, 200);
+  }
+  assert.equal((await set(bookings[0], false)).status, 200);
+  const cancel = () => action('cancel', { token: post.token, accepted: 2 });
+  assert.equal((await cancel()).body.error, 'paymentLocked');
+  assert.equal((await set(bookings[1], false)).status, 200);
+  assert.equal((await cancel()).status, 200);
+  assert.equal((await set(bookings[1], true)).body.error, 'cancelled');
+});
+
+test('payment and cancellation cannot both win a race', async () => {
+  for (const action of ['cancel', 'withdraw']) {
+    const { call } = setup();
+    const { body: post } = await call('POST', '/api/jobs', job({ people: 1 }));
+    const data = claim();
+    const request = (name, body) => call('POST', `/api/jobs/${post.id}/${name}`, body);
+    await request('accept', data);
+    const [payment, cancellation] = await Promise.all([
+      request('payment', { worker: data.worker, paid: true, paymentVersion: 0 }),
+      request(action, action === 'cancel' ? { ...post, accepted: 1 } : data),
+    ]);
+    const receipt = await request('receipt', data);
+    if (payment.status === 200) {
+      assert.equal(cancellation.body.error, 'paymentLocked');
+      assert.equal(receipt.body.paid, true);
+    } else {
+      assert.equal(cancellation.status, 200);
+      assert.equal(payment.body.error, action === 'cancel' ? 'cancelled' : 'withdrawn');
+      assert.ok(!receipt.body.paid);
+    }
+  }
+});
+
+test('payment and Undo still work after the first day but never extend cancellation', async () => {
+  const { call } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job({ days: 3 }));
+  const worker = claim();
+  const request = (name, body, n) => call('POST', `/api/jobs/${post.id}/${name}`, body, { now: NOW + n * DAY });
+  await request('accept', worker, 0);
+  const paid = { worker: worker.worker, paid: true, paymentVersion: 0 };
+  assert.equal((await request('payment', paid, 1)).body.paid, true);
+  assert.equal((await request('payment', { ...paid, paid: false, paymentVersion: 1 }, 2)).body.paid, false);
+  assert.equal((await request('withdraw', worker, 2)).body.error, 'tooLate');
+  assert.equal((await request('cancel', { ...post, accepted: 1 }, 2)).body.error, 'tooLate');
+  assert.equal((await request('payment', paid, 3)).status, 404);
 });
 
 test('withdrawal never reopens manually closed, legacy filled or reported work', async () => {

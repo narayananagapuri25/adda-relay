@@ -74,10 +74,23 @@ the job, dates and pay, then confirm or go back. A change covers all days.
 * **Enough people** is different: it stops further hiring, but the workers already
   booked can still work. If someone later cancels, the post stays closed.
 
-**Pay** — the employer pays the worker directly. After receiving the wage, the
-worker taps **I got paid** on that job. Tap **Undo** to correct a mistake. This
-checkmark stays in the worker's browser until the last work day ends (India time).
-It does not transfer money, verify payment or send anything to the employer.
+**Pay** — the employer pays the worker directly. After receiving the wage, tap
+**I got paid** while online. The app saves a mark against the whole booking,
+including any group members. This is a worker's statement, not a transfer or
+verification of money.
+
+* A paid worker cannot cancel that booking. While **any** booking is marked paid,
+  the employer cannot cancel or delete the job. Unpaid workers can still cancel
+  their own bookings. **Enough people** still stops new hiring.
+* Only the worker with the saved booking key can tap **Undo** to correct a
+  mistake. The employer's cancellation option returns only after the last paid
+  mark is undone. Neither action extends the first-day cancellation deadline.
+  Payment and Undo remain available through the last work day.
+* The server keeps the mark and its version until the booking expires. The
+  employer sees that cancellation is blocked, not which workers marked paid.
+  Payment status is never on the public listing. Older private checkmarks stay
+  on the phone unless the worker taps **Confirm paid online**. Until then they
+  cannot block the employer from cancelling.
 
 For a three-person job, a mestri can take two places and leave one for other
 workers. An acceptance that does not fit the places left is refused as a whole,
@@ -220,8 +233,8 @@ reach the internet.
 Optional browser regression tests: with Playwright and its Chromium browser
 available, run `node --test tests/navigation.cjs` after building. They load the
 built page with simulated responses, without contacting production, and cover
-navigation, posting multi-day work, group bookings, withdrawals, deletion,
-cancellation notices, shared job links and the poster.
+navigation, posting multi-day work, group bookings, payment locks and Undo,
+withdrawals, deletion, cancellation notices, shared job links and the poster.
 
 Edit the page in [`src/index.html`](src/index.html) and the service worker in
 [`src/sw.js`](src/sw.js), then run the build. Never edit the generated files in

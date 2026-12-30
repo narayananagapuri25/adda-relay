@@ -406,19 +406,122 @@ test('an owner must review a new booking before cancelling instead of deleting',
   assert.equal(await p.locator('.slip:has(.stopped) button:not([data-action="hearMine"])').count(), 0);
 });
 
-test('reconnecting checks saved work without losing payment, then shows the employer cancellation offline', async t => {
-  let state = 'offline';
+test('Paid waits for the server, survives a stale receipt, and Undo restores worker cancellation', async t => {
   const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
-  const job = { work: 'garden', day, pay: 800, places: 1, days: 1 };
+  const job = { day, days: 1, work: 'build', places: 2, pay: 900, lat: 17.48, lon: 78.41, paid: false, paymentVersion: 0 };
+  const requests = [];
+  let held;
+  const { p, tap, heading } = await open(t, {
+    setup: async page => {
+      await page.addInitScript(receipt => {
+        if (!localStorage.getItem('adda.places')) localStorage.setItem('adda.places', JSON.stringify([receipt]));
+      }, { ...job, id: 'booking1', key: 'team-key' });
+      await page.route('**/api/jobs/booking1/receipt', route => route.fulfill({ json: job }));
+      await page.route('**/api/jobs/booking1/payment', route => {
+        const data = route.request().postDataJSON();
+        requests.push(data);
+        if (requests.length === 1) return route.abort();
+        job.paid = data.paid;
+        job.paymentVersion++;
+        return route.fulfill({ json: job });
+      });
+    },
+  });
+  await tap('My accepted work');
+  await heading('My accepted work');
+  const payment = p.locator('[data-action="payment"]');
+  await p.waitForTimeout(700);
+  await tap('I got paid');
+  await p.locator('#error', { hasText: 'Could not confirm' }).waitFor();
+  assert.equal(await payment.getAttribute('aria-pressed'), 'false');
+  await p.waitForFunction(() => !restoring);
+  await p.route('**/api/jobs/booking1/receipt', route => { held = route; }, { times: 1 });
+  const pending = p.waitForRequest('**/api/jobs/booking1/receipt');
+  await p.evaluate(() => dispatchEvent(new Event('online')));
+  await pending;
+  await tap('I got paid');
+  await p.locator('[data-action="payment"][aria-pressed="true"]').waitFor();
+  await held.fulfill({ json: { ...job, paid: false, paymentVersion: 0 } });
+  await p.waitForFunction(() => !restoring);
+  assert.equal(await payment.getAttribute('aria-pressed'), 'true');
+  assert.equal(await p.locator('[data-action="withdraw"]').count(), 0);
+  await p.reload();
+  await tap('My accepted work');
+  await p.getByText('Marked paid. You cannot cancel this work.').waitFor();
+  await p.waitForFunction(() => !restoring);
+  // Another tab undid and re-confirmed payment before this tab received its storage event.
+  job.paymentVersion = 3;
+  await p.evaluate(version => {
+    const [receipt] = JSON.parse(localStorage.getItem('adda.places'));
+    localStorage.setItem('adda.places', JSON.stringify([{ ...receipt, paymentVersion: version }]));
+  }, job.paymentVersion);
+  await p.waitForTimeout(700);
+  await payment.tap();
+  await p.locator('#error', { hasText: 'payment mark changed' }).waitFor();
+  assert.equal(requests.length, 2);
+  assert.equal(await payment.getAttribute('aria-pressed'), 'true');
+  await p.waitForTimeout(700);
+  await payment.tap();
+  await p.getByRole('button', { name: 'Cancel my work' }).waitFor();
+  assert.deepEqual(requests, [
+    { worker: 'team-key', paid: true, paymentVersion: 0 },
+    { worker: 'team-key', paid: true, paymentVersion: 0 },
+    { worker: 'team-key', paid: false, paymentVersion: 3 },
+  ]);
+  assert.equal(await p.evaluate(() => context === undefined), true);
+});
+
+test('an employer cannot confirm a stale cancellation after payment and can refresh after Undo', async t => {
+  const { p, tap, heading } = await open(t, {
+    setup: page => page.addInitScript(() => localStorage.setItem('adda.mine', JSON.stringify([{ id: 'jobpaid', token: 'owner' }]))),
+  });
+  const day = await p.evaluate(() => indiaDay());
+  const job = { id: 'jobpaid', day, days: 1, work: 'farm', people: 2, accepted: 1, pay: 800, when: 'today', calls: 0, status: 'open', paymentLocked: false };
+  await p.route('**/api/mine', route => route.fulfill({ json: { jobs: [job] } }));
+  await p.route('**/api/jobs/jobpaid/cancel', route => route.fulfill({ status: 409, json: { error: 'paymentLocked' } }));
+  await tap('My posted work');
+  await heading('My posted work');
+  await p.waitForTimeout(400);
+  await tap('Cancel work');
+  await heading('Cancel work for everyone?');
+  job.paymentLocked = true;
+  await p.waitForTimeout(700);
+  await tap('Yes, cancel work');
+  await heading('Cannot cancel work');
+  await p.goBack();
+  await heading('Hello, Example');
+  await p.waitForTimeout(400);
+  await tap('My posted work');
+  await p.getByText('Marked paid. You cannot cancel this work.').waitFor();
+  assert.equal(await p.locator('[data-action="cancel"],[data-action="delete"]').count(), 0);
+  await p.getByRole('button', { name: 'Enough people' }).waitFor();
+  job.paymentLocked = false;
+  await tap('Refresh');
+  await p.getByRole('button', { name: 'Cancel work' }).waitFor();
+});
+
+test('an older private payment mark needs confirmation before sharing; after Undo cancellation syncs offline', async t => {
+  let state = 'offline';
+  const payments = [];
+  const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  const original = { work: 'garden', day, pay: 800, places: 1, days: 1 };
+  const job = { ...original, paid: false, paymentVersion: 0 };
   const coords = { lat: 17.48, lon: 78.41 };
   const { p, tap, heading } = await open(t, {
     setup: async page => {
       await page.addInitScript(receipt => {
         if (!localStorage.getItem('adda.places')) localStorage.setItem('adda.places', JSON.stringify([receipt]));
-      }, { ...job, ...coords, id: 'saved01', key: 'saved-key', paid: true });
+      }, { ...original, ...coords, id: 'saved01', key: 'saved-key', paid: true });
       await page.route('**/api/jobs/saved01/receipt', route => {
         if (state === 'offline') return route.abort();
         return route.fulfill({ json: state === 'active' ? { ...job, ...coords } : { ...job, cancelled: true } });
+      });
+      await page.route('**/api/jobs/saved01/payment', route => {
+        const { paid } = route.request().postDataJSON();
+        payments.push(paid);
+        job.paid = paid;
+        job.paymentVersion++;
+        return route.fulfill({ json: { ...job, ...coords } });
       });
     },
   });
@@ -430,6 +533,16 @@ test('reconnecting checks saved work without losing payment, then shows the empl
   await p.evaluate(() => dispatchEvent(new Event('online')));
   await p.locator('.stopped').waitFor({ state: 'hidden' });
   assert.equal(await p.locator('[data-action="payment"]').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(payments, []);
+  assert.equal(await p.locator('[data-action="withdraw"]').count(), 0);
+  await p.waitForTimeout(700);
+  await tap('Confirm paid online');
+  await p.locator('[data-action="confirmPaid"]').waitFor({ state: 'hidden' });
+  assert.deepEqual(payments, [true]);
+  await p.waitForTimeout(700);
+  await p.locator('[data-action="payment"]').tap();
+  await p.getByRole('button', { name: 'Cancel my work' }).waitFor();
+  assert.deepEqual(payments, [true, false]);
   await tap('Cancel my work');
   await heading('Cancel my work?');
   state = 'cancelled';
@@ -447,16 +560,23 @@ test('reconnecting checks saved work without losing payment, then shows the empl
   assert.equal(await p.evaluate(() => context === undefined), true, 'a cancellation never starts audio');
 });
 
-test('multi-day work after day one keeps payment and contacts but has no cancellation or deletion', async t => {
+test('multi-day work after day one keeps contacts and allows Undo without restoring cancellation', async t => {
   const date = offset => new Date(Date.now() + 19800000 + offset * 86400000).toISOString().slice(0, 10);
   const job = { day: date(-1), days: 3, work: 'build', pay: 750, lat: 17.48, lon: 78.41 };
+  const paid = { ...job, paid: true, paymentVersion: 1 };
+  const versions = [];
   const { p, tap, heading } = await open(t, {
     setup: async page => {
       await page.addInitScript(receipt => {
         localStorage.setItem('adda.places', JSON.stringify([receipt]));
         localStorage.setItem('adda.mine', JSON.stringify([{ id: 'owner01', token: 'key' }, { id: 'owner02', token: 'another' }]));
-      }, { ...job, start: job.day, day: date(1), id: 'worker1', key: 'worker-key' });
-      await page.route('**/api/jobs/worker1/receipt', route => route.fulfill({ json: job }));
+      }, { ...paid, paid: false, start: job.day, day: date(1), id: 'worker1', key: 'worker-key' });
+      await page.route('**/api/jobs/worker1/receipt', route => route.fulfill({ json: paid }));
+      await page.route('**/api/jobs/worker1/payment', route => {
+        versions.push(route.request().postDataJSON().paymentVersion);
+        if (versions.length === 1) return route.fulfill({ status: 409, json: { ...paid, error: 'paymentChanged', paymentVersion: 3 } });
+        return route.fulfill({ json: { ...job, paid: false, paymentVersion: 4 } });
+      });
       const post = { ...job, status: 'open', people: 2, when: 'ongoing', calls: 1 };
       await page.route('**/api/mine', route => route.fulfill({ json: { jobs: [
         { ...post, id: 'owner01', accepted: 1, contacts: [{ name: 'Test', phone: '8000000001' }] },
@@ -466,7 +586,15 @@ test('multi-day work after day one keeps payment and contacts but has no cancell
   });
   await tap('My accepted work');
   await heading('My accepted work');
-  await p.locator('[data-action="payment"]').waitFor();
+  const undo = p.locator('[data-action="payment"][aria-pressed="true"]');
+  await undo.waitFor();
+  await p.waitForTimeout(700);
+  await undo.tap();
+  await p.locator('#error', { hasText: 'payment mark changed' }).waitFor();
+  await p.waitForTimeout(700);
+  await undo.tap();
+  await p.getByRole('button', { name: 'I got paid' }).waitFor();
+  assert.deepEqual(versions, [1, 3]);
   assert.equal(await p.locator('[data-action="withdraw"]').count(), 0);
   await p.goBack();
   await tap('My posted work');

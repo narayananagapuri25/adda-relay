@@ -39,7 +39,8 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS hits_day ON hits(day)',
   'CREATE TABLE IF NOT EXISTS reports(job_id TEXT NOT NULL, who TEXT NOT NULL, PRIMARY KEY(job_id, who))',
   `CREATE TABLE IF NOT EXISTS acceptances(
-    job_id TEXT NOT NULL, worker TEXT NOT NULL, places INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(job_id, worker))`,
+    job_id TEXT NOT NULL, worker TEXT NOT NULL, places INTEGER NOT NULL DEFAULT 1,
+    paid INTEGER NOT NULL DEFAULT 0, payment_version INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(job_id, worker))`,
   // Existing reservations predate contact sharing and must not acquire contact details on retry.
   `CREATE TABLE IF NOT EXISTS acceptance_contacts(
     job_id TEXT NOT NULL, worker TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL,
@@ -56,6 +57,8 @@ const COLUMNS = [
   ['jobs', 'days', 'INTEGER NOT NULL DEFAULT 1'],
   ['jobs', 'end_day', "TEXT NOT NULL DEFAULT ''"],
   ['acceptances', 'places', 'INTEGER NOT NULL DEFAULT 1'],
+  ['acceptances', 'paid', 'INTEGER NOT NULL DEFAULT 0'],
+  ['acceptances', 'payment_version', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 const AFTER_COLUMNS = [
   'CREATE INDEX IF NOT EXISTS jobs_end ON jobs(end_day)',
@@ -64,6 +67,7 @@ const AFTER_COLUMNS = [
 const ready = new WeakMap();
 const vapidKeys = new WeakMap();
 const acceptedCount = '(SELECT COALESCE(SUM(places), 0) FROM acceptances WHERE job_id = jobs.id)';
+const paymentLocked = 'EXISTS (SELECT 1 FROM acceptances WHERE job_id = jobs.id AND places > 0 AND paid = 1)';
 // 'full' is reversible. 'filled' means the employer stopped hiring or an older release erased the number.
 const activeStates = "('open', 'full', 'filled')";
 
@@ -474,23 +478,45 @@ async function acceptJob(db, request, id, today) {
   return json({ ok: true, day: job.day, days: job.days, places: job.places });
 }
 
-async function readReceipt(db, request, id, today) {
-  const { worker } = await readBody(request);
+async function workerReceipt(db, request, id, today, action) {
+  const { worker, paid, paymentVersion } = await readBody(request);
   const key = await reservationKey(id, worker);
-  const job = await db.prepare(
-    `SELECT day, days, work, pay, lat, lon, places, status FROM jobs JOIN acceptances ON job_id = jobs.id
+  const receiptQuery = db.prepare(
+    `SELECT day, days, work, pay, lat, lon, places, status, paid, payment_version AS paymentVersion
+     FROM jobs JOIN acceptances ON job_id = jobs.id
      WHERE jobs.id = ? AND worker = ? AND end_day >= ?`,
-  ).bind(id, key, today).first();
+  ).bind(id, key, today);
+  let job;
+  if (action === 'payment') {
+    if (typeof paid !== 'boolean' || !Number.isSafeInteger(paymentVersion) || paymentVersion < 0) throw new Problem(400, 'bad');
+    // Set an explicit value; a delayed Undo must not unlock a newer payment.
+    const [, result] = await db.batch([
+      db.prepare(
+        `UPDATE acceptances SET paid = ?, payment_version = payment_version + 1
+         WHERE job_id = ? AND worker = ? AND places > 0 AND paid <> ? AND payment_version = ?
+         AND EXISTS (SELECT 1 FROM jobs WHERE id = ? AND end_day >= ? AND status IN ${activeStates})`,
+      ).bind(Number(paid), id, key, Number(paid), paymentVersion, id, today),
+      receiptQuery,
+    ]);
+    job = result.results[0];
+  } else {
+    job = await receiptQuery.first();
+  }
   if (!job) {
     // The owner can delete an empty post before the worker receives the last withdrawal response.
     if (await db.prepare('SELECT id FROM deleted_posts WHERE id = ?').bind(id).first()) throw new Problem(410, 'cancelled');
     throw new Problem(404, 'notfound');
   }
   if (!job.places) throw new Problem(410, 'withdrawn');
-  const { status, lat, lon, ...receipt } = job;
-  if (status === 'cancelled') return json({ ...receipt, cancelled: true });
+  const { status, lat, lon, paid: recorded, paymentVersion: version, ...receipt } = job;
+  if (status === 'cancelled') {
+    if (action === 'payment') throw new Problem(410, 'cancelled');
+    return json({ ...receipt, cancelled: true });
+  }
   if (status === 'removed') throw new Problem(410, 'removed');
-  return json({ ...receipt, lat, lon });
+  const active = { ...receipt, lat, lon, paid: !!recorded, paymentVersion: version };
+  if (action === 'payment' && active.paid !== paid) throw new Problem(409, 'paymentChanged', active);
+  return json(active);
 }
 
 async function withdraw(db, request, id, today) {
@@ -499,7 +525,7 @@ async function withdraw(db, request, id, today) {
   // A zero-place key makes withdrawal idempotent and blocks late retries of the old acceptance.
   const [, , , result] = await db.batch([
     db.prepare(
-      `UPDATE acceptances SET places = 0 WHERE job_id = ? AND worker = ? AND places > 0
+      `UPDATE acceptances SET places = 0 WHERE job_id = ? AND worker = ? AND places > 0 AND paid = 0
        AND EXISTS (SELECT 1 FROM jobs WHERE id = ? AND day >= ? AND status IN ${activeStates})`,
     ).bind(id, key, id, today),
     db.prepare(
@@ -512,13 +538,14 @@ async function withdraw(db, request, id, today) {
        AND EXISTS (SELECT 1 FROM acceptances WHERE job_id = ? AND worker = ? AND places = 0)`,
     ).bind(id, today, HIDE_AT_REPORTS, id, key),
     db.prepare(
-      `SELECT places, day, status FROM acceptances JOIN jobs ON jobs.id = job_id
+      `SELECT places, day, status, paid FROM acceptances JOIN jobs ON jobs.id = job_id
        WHERE job_id = ? AND worker = ?`,
     ).bind(id, key),
   ]);
   const booking = result.results[0];
   if (!booking) throw new Problem(404, 'notfound');
   if (booking.day < today) throw new Problem(409, 'tooLate');
+  if (booking.paid && booking.status !== 'removed') throw new Problem(409, 'paymentLocked');
   if (booking.places) throw new Problem(410, booking.status === 'cancelled' ? 'cancelled' : 'removed');
   return json({ ok: true });
 }
@@ -553,8 +580,9 @@ async function manageJob(db, request, id, today, action) {
     return json({ ok: true });
   }
 
-  // Recheck the count the employer confirmed in the write itself, not in a prior read.
-  const target = `id = ? AND token_hash = ? AND day >= ? AND status IN ${activeStates} AND ${acceptedCount} = ?`;
+  // Check both the confirmed count and payment lock in the write, not in a prior read.
+  const target = `id = ? AND token_hash = ? AND day >= ? AND status IN ${activeStates}
+                  AND ${acceptedCount} = ? AND NOT ${paymentLocked}`;
   if (action === 'delete') {
     const deleted = 'SELECT id FROM deleted_posts WHERE id = ? AND token_hash = ?';
     const [, , , , , check] = await db.batch([
@@ -576,9 +604,11 @@ async function manageJob(db, request, id, today, action) {
     ]);
     if (changed.meta.changes) return json({ ok: true });
   }
-  const job = await db.prepare('SELECT status, day FROM jobs WHERE id = ? AND token_hash = ?').bind(id, hash).first();
+  const job = await db.prepare(`SELECT status, day, ${paymentLocked} AS locked FROM jobs WHERE id = ? AND token_hash = ?`)
+    .bind(id, hash).first();
   if (!job) throw new Problem(404, 'notfound');
   if (job.day < today) throw new Problem(409, 'tooLate');
+  if (job.locked) throw new Problem(409, 'paymentLocked');
   if (action === 'cancel' && job.status === 'cancelled') return json({ ok: true });
   throw new Problem(409, 'bookingsChanged');
 }
@@ -597,7 +627,8 @@ async function mine(db, request, today) {
   if (!wanted.size) return json({ jobs: [] });
   const ids = [...wanted.keys()];
   const { results } = await db
-    .prepare(`SELECT id, token_hash, work, people, ${acceptedCount} AS accepted, pay, day, days, calls, status
+    .prepare(`SELECT id, token_hash, work, people, ${acceptedCount} AS accepted, pay, day, days, calls, status,
+                     ${paymentLocked} AS locked
               FROM jobs WHERE id IN (${marks(ids)}) AND end_day >= ?`)
     .bind(...ids, today)
     .all();
@@ -614,7 +645,8 @@ async function mine(db, request, today) {
     for (const { job_id: jobId, ...contact } of rows) contacts.get(jobId).push(contact);
   }
   const jobs = ids.filter((id) => owned.has(id)).map((id) => {
-    const { token_hash: _, ...job } = owned.get(id);
+    const { token_hash: _, locked, ...job } = owned.get(id);
+    if (locked) job.paymentLocked = true;
     if (job.status === 'full') {
       job.status = 'filled';
       if (job.day >= today) job.reopens = true;
@@ -853,13 +885,13 @@ export async function handle(request, env, now = Date.now(), waitUntil = () => {
       if (request.method !== 'GET') throw new Problem(405, 'method');
       return await getJob(db, single[1], today);
     }
-    const match = path.match(/^\/api\/jobs\/([\w-]{6,40})\/(call|accept|receipt|withdraw|report|close|delete|cancel)$/);
+    const match = path.match(/^\/api\/jobs\/([\w-]{6,40})\/(call|accept|receipt|payment|withdraw|report|close|delete|cancel)$/);
     if (match) {
       if (request.method !== 'POST') throw new Problem(405, 'method');
       const [, id, action] = match;
       if (action === 'call') return await callJob(db, id, today);
       if (action === 'accept') return await acceptJob(db, request, id, today);
-      if (action === 'receipt') return await readReceipt(db, request, id, today);
+      if (action === 'receipt' || action === 'payment') return await workerReceipt(db, request, id, today, action);
       if (action === 'withdraw') return await withdraw(db, request, id, today);
       if (action === 'report') return await reportJob(db, request, env, id, today);
       return await manageJob(db, request, id, today, action);
