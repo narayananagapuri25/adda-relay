@@ -212,6 +212,24 @@ test('an employer moves the map pin and posts gardening at the chosen place', as
   assert.ok(Math.abs(posted.lon - (78.4482 + 100 * 360 / (256 * 2 ** 14))) < 1e-4, String(posted.lon));
   await p.goBack();
   await heading('Hello, Example');
+  await p.goForward();
+  await heading('Your work is live');
+  const deletions = [];
+  await p.route(`**/api/jobs/${posted.id}/delete`, route => {
+    deletions.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
+  await p.waitForTimeout(400);
+  await tap('Delete post');
+  await heading('Delete this post?');
+  await p.waitForTimeout(700);
+  await tap('Yes, delete post');
+  await heading('Post deleted');
+  assert.deepEqual(deletions, [{ token: posted.token }]);
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('adda.mine'))), []);
+  await p.goBack();
+  await heading('Hello, Example');
+  assert.equal(await p.locator('[data-action="mine"]').count(), 0);
 });
 test('an employer posts several days of work, changes the days on the review and shares it', async t => {
   const { p, tap, heading } = await open(t);
@@ -289,6 +307,172 @@ test('a mestri accepts places for a group and chooses again when fewer are left'
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('adda.places')));
   assert.equal(saved.length, 1);
   assert.deepEqual([saved[0].start, saved[0].days, saved[0].places], [today, 2, 2]);
+
+  const withdrawals = [];
+  await p.route('**/api/jobs/group1/receipt', route => route.fulfill({ json: { ...job, day: today, places: 2 } }));
+  await p.route('**/api/jobs/group1/withdraw', route => {
+    withdrawals.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true } });
+  });
+  await p.waitForTimeout(400);
+  await tap('Cancel my work');
+  await heading('Cancel for the whole group?');
+  assert.match(await p.locator('.hint').innerText(), /all 2 places for all days/);
+  await tap('Yes, cancel for my group');
+  assert.deepEqual(withdrawals, [], 'an accidental second tap must not submit');
+  await p.goBack();
+  await heading('Your work is confirmed');
+  await p.goForward();
+  await heading('Cancel for the whole group?');
+  await p.waitForTimeout(700);
+  await tap('Yes, cancel for my group');
+  await heading('Booking cancelled');
+  assert.deepEqual(withdrawals, [{ worker: saved[0].key }]);
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('adda.places'))), []);
+  await p.goBack();
+  await heading('Hello, Example');
+  assert.equal(await p.locator('[data-action="myWork"]').count(), 0);
+  await p.goForward();
+  await heading('Booking cancelled');
+  assert.equal(withdrawals.length, 1);
+});
+
+test('refresh after a lost deletion response drops only the confirmed deleted key', async t => {
+  const { p, tap, heading } = await open(t, {
+    setup: page => page.addInitScript(() => localStorage.setItem('adda.mine', JSON.stringify([
+      { id: 'deleted1', token: 'old-key', day: '2999-01-01' }, { id: 'pending1', token: 'new-key', day: '2999-01-01' },
+    ]))),
+  });
+  await p.route('**/api/mine', route => route.fulfill({ json: { jobs: [], deleted: ['deleted1'] } }));
+  await tap('My posted work');
+  await heading('My posted work');
+  assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('adda.mine')).map(p => p.id)), ['pending1']);
+});
+
+test('an owner must review a new booking before cancelling instead of deleting', async t => {
+  const { p, tap, heading } = await open(t, {
+    setup: page => page.addInitScript(() => localStorage.setItem('adda.mine', JSON.stringify([
+      { id: 'posted1', token: 'first-key' }, { id: 'posted2', token: 'second-key' },
+    ]))),
+  });
+  const day = await p.evaluate(() => indiaDay());
+  const post = { id: 'posted2', work: 'garden', people: 2, accepted: 0, pay: 800, calls: 0, day, when: 'today', status: 'open' };
+  const other = { ...post, id: 'posted1', work: 'clean', accepted: 2, status: 'filled', reopens: true };
+  const requests = [];
+  await p.route('**/api/mine', route => route.fulfill({ json: { jobs: [other, post] } }));
+  await p.route('**/api/jobs/*/*', route => {
+    const path = new URL(route.request().url()).pathname;
+    requests.push([path, route.request().postDataJSON()]);
+    if (path.endsWith('/delete')) {
+      post.accepted = 1;
+      return route.fulfill({ status: 409, json: { error: 'bookingsChanged' } });
+    }
+    post.status = 'cancelled';
+    return route.fulfill({ json: { ok: true } });
+  });
+  await tap('My posted work');
+  await heading('My posted work');
+  assert.equal(await p.locator('[data-action="close"]').count(), 2);
+  await tap('Delete post');
+  await heading('Delete this post?');
+  assert.match(await p.locator('.summary').innerText(), /Gardening/);
+  await p.waitForTimeout(700);
+  await tap('Yes, delete post');
+  await heading('Bookings changed');
+  assert.deepEqual(requests, [['/api/jobs/posted2/delete', { token: 'second-key' }]]);
+  await p.waitForTimeout(400);
+  await tap('My posted work');
+  await heading('My posted work');
+  assert.equal(await p.locator('[data-action="delete"]').count(), 0);
+  await p.waitForTimeout(400);
+  await p.locator('[data-action="cancel"][data-id="posted2"]').tap();
+  await heading('Cancel work for everyone?');
+  assert.match(await p.locator('.hint').innerText(), /1 person accepted/);
+  await p.waitForTimeout(400);
+  await p.locator('[data-action="return"]').tap();
+  await heading('My posted work');
+  assert.equal(requests.length, 1);
+  await p.goForward();
+  await heading('Cancel work for everyone?');
+  await p.waitForTimeout(700);
+  await tap('Yes, cancel work');
+  await heading('Work cancelled for everyone');
+  assert.deepEqual(requests[1], ['/api/jobs/posted2/cancel', { token: 'second-key', accepted: 1 }]);
+  await p.goBack();
+  await heading('Hello, Example');
+  await p.waitForTimeout(400);
+  await tap('My posted work');
+  await p.locator('.slip .stopped', { hasText: 'Work cancelled for everyone' }).waitFor();
+  assert.equal(await p.locator('.slip:has(.stopped) button:not([data-action="hearMine"])').count(), 0);
+});
+
+test('reconnecting checks saved work without losing payment, then shows the employer cancellation offline', async t => {
+  let state = 'offline';
+  const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  const job = { work: 'garden', day, pay: 800, places: 1, days: 1 };
+  const coords = { lat: 17.48, lon: 78.41 };
+  const { p, tap, heading } = await open(t, {
+    setup: async page => {
+      await page.addInitScript(receipt => {
+        if (!localStorage.getItem('adda.places')) localStorage.setItem('adda.places', JSON.stringify([receipt]));
+      }, { ...job, ...coords, id: 'saved01', key: 'saved-key', paid: true });
+      await page.route('**/api/jobs/saved01/receipt', route => {
+        if (state === 'offline') return route.abort();
+        return route.fulfill({ json: state === 'active' ? { ...job, ...coords } : { ...job, cancelled: true } });
+      });
+    },
+  });
+  await tap('My accepted work');
+  await heading('My accepted work');
+  await p.locator('.stopped', { hasText: 'Could not check for changes' }).waitFor();
+  await p.waitForFunction(() => !restoring);
+  state = 'active';
+  await p.evaluate(() => dispatchEvent(new Event('online')));
+  await p.locator('.stopped').waitFor({ state: 'hidden' });
+  assert.equal(await p.locator('[data-action="payment"]').getAttribute('aria-pressed'), 'true');
+  await tap('Cancel my work');
+  await heading('Cancel my work?');
+  state = 'cancelled';
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await heading('Hello, Example');
+  await p.locator('.stopped', { hasText: 'Gardening · Cancelled by employer' }).waitFor();
+  state = 'offline';
+  await p.reload();
+  await tap('My accepted work');
+  await p.locator('.stopped', { hasText: 'Do not travel' }).waitFor();
+  assert.equal(await p.locator('[data-action="receiptMap"],[data-action="payment"],[data-action="withdraw"]').count(), 0);
+  const [receipt] = await p.evaluate(() => JSON.parse(localStorage.getItem('adda.places')));
+  assert.equal(receipt.cancelled, true);
+  assert.ok(!('lat' in receipt || 'lon' in receipt));
+  assert.equal(await p.evaluate(() => context === undefined), true, 'a cancellation never starts audio');
+});
+
+test('multi-day work after day one keeps payment and contacts but has no cancellation or deletion', async t => {
+  const date = offset => new Date(Date.now() + 19800000 + offset * 86400000).toISOString().slice(0, 10);
+  const job = { day: date(-1), days: 3, work: 'build', pay: 750, lat: 17.48, lon: 78.41 };
+  const { p, tap, heading } = await open(t, {
+    setup: async page => {
+      await page.addInitScript(receipt => {
+        localStorage.setItem('adda.places', JSON.stringify([receipt]));
+        localStorage.setItem('adda.mine', JSON.stringify([{ id: 'owner01', token: 'key' }, { id: 'owner02', token: 'another' }]));
+      }, { ...job, start: job.day, day: date(1), id: 'worker1', key: 'worker-key' });
+      await page.route('**/api/jobs/worker1/receipt', route => route.fulfill({ json: job }));
+      const post = { ...job, status: 'open', people: 2, when: 'ongoing', calls: 1 };
+      await page.route('**/api/mine', route => route.fulfill({ json: { jobs: [
+        { ...post, id: 'owner01', accepted: 1, contacts: [{ name: 'Test', phone: '8000000001' }] },
+        { ...post, id: 'owner02', accepted: 0 },
+      ] } }));
+    },
+  });
+  await tap('My accepted work');
+  await heading('My accepted work');
+  await p.locator('[data-action="payment"]').waitFor();
+  assert.equal(await p.locator('[data-action="withdraw"]').count(), 0);
+  await p.goBack();
+  await tap('My posted work');
+  await heading('My posted work');
+  await p.locator('[data-action="callWorker"]').waitFor();
+  assert.equal(await p.locator('[data-action="cancel"],[data-action="delete"]').count(), 0);
 });
 
 test('a WhatsApp link opens the shared job on its own, and a filled job says so', async t => {
@@ -309,6 +493,13 @@ test('a WhatsApp link opens the shared job on its own, and a filled job says so'
     setup: page => page.route('**/api/jobs/full456', route => route.fulfill({ status: 410, json: { error: 'gone' } })),
   });
   await filled.heading('This work is already filled');
+
+  const cancelled = await open(t, {
+    url: 'http://localhost/?job=cancelled01',
+    setup: page => page.route('**/api/jobs/cancelled01', route => route.fulfill({ status: 410, json: { error: 'cancelled' } })),
+  });
+  await cancelled.heading('Cancelled by employer');
+  assert.equal(await cancelled.p.locator('[data-action="accept"],[data-action="call"]').count(), 0);
 });
 
 test('the start page shares the app and prints a poster with the site QR code', async t => {

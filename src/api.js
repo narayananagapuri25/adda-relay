@@ -31,6 +31,9 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS jobs_find ON jobs(status, day, lat)',
   'CREATE INDEX IF NOT EXISTS jobs_phone ON jobs(phone, status)',
   'CREATE INDEX IF NOT EXISTS jobs_day ON jobs(day)',
+  // Prevent a delayed post retry from recreating a deleted job under its shared link.
+  'CREATE TABLE IF NOT EXISTS deleted_posts(id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, end_day TEXT NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS deleted_posts_end ON deleted_posts(end_day)',
   // Keep cleanup compatible with daily counters left by older deployments.
   'CREATE TABLE IF NOT EXISTS hits(key TEXT PRIMARY KEY, count INTEGER NOT NULL, day TEXT NOT NULL)',
   'CREATE INDEX IF NOT EXISTS hits_day ON hits(day)',
@@ -61,6 +64,8 @@ const AFTER_COLUMNS = [
 const ready = new WeakMap();
 const vapidKeys = new WeakMap();
 const acceptedCount = '(SELECT COALESCE(SUM(places), 0) FROM acceptances WHERE job_id = jobs.id)';
+// 'full' is reversible. 'filled' means the employer stopped hiring or an older release erased the number.
+const activeStates = "('open', 'full', 'filled')";
 
 const WORK_TEXT = {
   labour: ['రోజు కూలి పని', 'दिहाड़ी मज़दूरी', 'Daily labour'],
@@ -209,7 +214,8 @@ function cleanup(db, today) {
     db.prepare(`DELETE FROM acceptance_contacts WHERE job_id IN (${ended})`).bind(today),
     db.prepare(`DELETE FROM acceptances WHERE job_id IN (${ended})`).bind(today),
     db.prepare('DELETE FROM jobs WHERE end_day < ?').bind(today),
-    // Workers can call only until work starts, so the employer's number is not kept after that.
+    db.prepare('DELETE FROM deleted_posts WHERE end_day < ?').bind(today),
+    // A full job may reopen, but never past the first work day.
     db.prepare("UPDATE jobs SET phone = '' WHERE day < ? AND phone <> ''").bind(today),
     db.prepare('DELETE FROM hits WHERE day < ?').bind(today),
     db.prepare('DELETE FROM alerts WHERE until < ?').bind(today),
@@ -241,6 +247,14 @@ async function listJobs(db, url, today, tomorrow) {
   return json({ jobs });
 }
 
+async function unavailableJob(db, id) {
+  const cancelled = await db.prepare(
+    `SELECT id FROM jobs WHERE id = ? AND status = 'cancelled'
+     UNION ALL SELECT id FROM deleted_posts WHERE id = ?`,
+  ).bind(id, id).first();
+  return new Problem(410, cancelled ? 'cancelled' : 'gone');
+}
+
 async function getJob(db, id, today) {
   const job = await db
     .prepare(
@@ -249,7 +263,7 @@ async function getJob(db, id, today) {
     )
     .bind(id, today)
     .first();
-  if (!job || job.people < 1) throw new Problem(410, 'gone');
+  if (!job || job.people < 1) throw await unavailableJob(db, id);
   const { day, ...rest } = job;
   return json({ job: { ...rest, when: whenOf(day, today) } });
 }
@@ -390,12 +404,13 @@ async function postJob(db, request, today, tomorrow, now, waitUntil) {
   const created = await db
     .prepare(
       `INSERT INTO jobs(id, token_hash, work, people, pay, day, days, end_day, lat, lon, phone, lang, created_at)
-       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM deleted_posts WHERE id = ?)
+       ON CONFLICT(id) DO NOTHING`,
     )
-    .bind(id, hash, job.work, job.people, job.pay, day, days, addDays(day, days - 1), job.lat, job.lon, phone, body.lang, now)
+    .bind(id, hash, job.work, job.people, job.pay, day, days, addDays(day, days - 1), job.lat, job.lon, phone, body.lang, now, id)
     .run();
   if (!created.meta.changes) {
-    const same = await db.prepare('SELECT id FROM jobs WHERE id = ? AND token_hash = ?').bind(id, hash).first();
+    const same = await db.prepare(`SELECT id FROM jobs WHERE id = ? AND token_hash = ? AND status IN ${activeStates}`).bind(id, hash).first();
     if (same) return json({ id, token }, 201);
     throw new Problem(409, 'bad');
   }
@@ -405,10 +420,10 @@ async function postJob(db, request, today, tomorrow, now, waitUntil) {
 
 async function callJob(db, id, today) {
   const row = await db
-    .prepare("UPDATE jobs SET calls = calls + 1 WHERE id = ? AND status = 'open' AND day >= ? RETURNING phone")
+    .prepare("UPDATE jobs SET calls = calls + 1 WHERE id = ? AND status = 'open' AND phone <> '' AND day >= ? RETURNING phone")
     .bind(id, today)
     .first();
-  if (!row) throw new Problem(410, 'gone');
+  if (!row) throw await unavailableJob(db, id);
   return json({ phone: row.phone });
 }
 
@@ -440,20 +455,21 @@ async function acceptJob(db, request, id, today) {
        SELECT job_id, worker, ? FROM acceptance_contacts WHERE job_id = ? AND worker = ?`,
     ).bind(places, id, key),
     db.prepare(
-      `UPDATE jobs SET status = 'filled', phone = ''
+      `UPDATE jobs SET status = 'full'
        WHERE id = ? AND status = 'open' AND ${acceptedCount} >= people`,
     ).bind(id),
     db.prepare(
       `SELECT day, days, status, people - ${acceptedCount} AS spare,
        (SELECT places FROM acceptances WHERE job_id = jobs.id AND worker = ?) AS places
-       FROM jobs WHERE id = ? AND day >= ? AND status IN ('open', 'filled')`,
+       FROM jobs WHERE id = ? AND day >= ? AND status IN ${activeStates}`,
     ).bind(key, id, today),
   ]);
   const job = receipt.results[0];
+  if (job?.places === 0) throw new Problem(410, 'withdrawn');
   if (job?.places == null) {
     if (job?.status === 'open' && job.spare > 0 && job.spare < places) throw new Problem(409, 'fewer', { left: job.spare });
     if (job?.status === 'open') throw new Problem(409, 'unavailable');
-    throw new Problem(410, 'gone');
+    throw await unavailableJob(db, id);
   }
   return json({ ok: true, day: job.day, days: job.days, places: job.places });
 }
@@ -462,22 +478,60 @@ async function readReceipt(db, request, id, today) {
   const { worker } = await readBody(request);
   const key = await reservationKey(id, worker);
   const job = await db.prepare(
-    `SELECT day, days, work, pay, lat, lon, places FROM jobs JOIN acceptances ON job_id = jobs.id
-     WHERE jobs.id = ? AND worker = ? AND end_day >= ? AND status IN ('open', 'filled')`,
+    `SELECT day, days, work, pay, lat, lon, places, status FROM jobs JOIN acceptances ON job_id = jobs.id
+     WHERE jobs.id = ? AND worker = ? AND end_day >= ?`,
   ).bind(id, key, today).first();
-  if (!job) throw new Problem(404, 'notfound');
-  return json(job);
+  if (!job) {
+    // The owner can delete an empty post before the worker receives the last withdrawal response.
+    if (await db.prepare('SELECT id FROM deleted_posts WHERE id = ?').bind(id).first()) throw new Problem(410, 'cancelled');
+    throw new Problem(404, 'notfound');
+  }
+  if (!job.places) throw new Problem(410, 'withdrawn');
+  const { status, lat, lon, ...receipt } = job;
+  if (status === 'cancelled') return json({ ...receipt, cancelled: true });
+  if (status === 'removed') throw new Problem(410, 'removed');
+  return json({ ...receipt, lat, lon });
+}
+
+async function withdraw(db, request, id, today) {
+  const { worker } = await readBody(request);
+  const key = await reservationKey(id, worker);
+  // A zero-place key makes withdrawal idempotent and blocks late retries of the old acceptance.
+  const [, , , result] = await db.batch([
+    db.prepare(
+      `UPDATE acceptances SET places = 0 WHERE job_id = ? AND worker = ? AND places > 0
+       AND EXISTS (SELECT 1 FROM jobs WHERE id = ? AND day >= ? AND status IN ${activeStates})`,
+    ).bind(id, key, id, today),
+    db.prepare(
+      `DELETE FROM acceptance_contacts WHERE job_id = ? AND worker = ?
+       AND EXISTS (SELECT 1 FROM acceptances WHERE job_id = ? AND worker = ? AND places = 0)`,
+    ).bind(id, key, id, key),
+    db.prepare(
+      `UPDATE jobs SET status = 'open' WHERE id = ? AND status = 'full' AND day >= ? AND phone <> ''
+       AND ${acceptedCount} < people AND reports < ?
+       AND EXISTS (SELECT 1 FROM acceptances WHERE job_id = ? AND worker = ? AND places = 0)`,
+    ).bind(id, today, HIDE_AT_REPORTS, id, key),
+    db.prepare(
+      `SELECT places, day, status FROM acceptances JOIN jobs ON jobs.id = job_id
+       WHERE job_id = ? AND worker = ?`,
+    ).bind(id, key),
+  ]);
+  const booking = result.results[0];
+  if (!booking) throw new Problem(404, 'notfound');
+  if (booking.day < today) throw new Problem(409, 'tooLate');
+  if (booking.places) throw new Problem(410, booking.status === 'cancelled' ? 'cancelled' : 'removed');
+  return json({ ok: true });
 }
 
 async function reportJob(db, request, env, id, today) {
   const who = await visitor(request, env, today);
   const job = await db.prepare('SELECT id FROM jobs WHERE id = ?').bind(id).first();
   if (!job) throw new Problem(404, 'notfound');
-  const added = await db.prepare('INSERT OR IGNORE INTO reports(job_id, who) VALUES(?, ?)').bind(id, who).run();
+  const added = await db.prepare('INSERT OR IGNORE INTO reports(job_id, who) SELECT id, ? FROM jobs WHERE id = ?').bind(who, id).run();
   if (added.meta.changes) {
     await db.batch([
       db.prepare('UPDATE jobs SET reports = reports + 1 WHERE id = ?').bind(id),
-      db.prepare("UPDATE jobs SET status = 'removed', phone = '' WHERE id = ? AND status = 'open' AND reports >= ?")
+      db.prepare("UPDATE jobs SET status = 'removed', phone = '' WHERE id = ? AND status IN ('open', 'full') AND reports >= ?")
         .bind(id, HIDE_AT_REPORTS),
       db.prepare("DELETE FROM acceptance_contacts WHERE job_id IN (SELECT id FROM jobs WHERE id = ? AND status = 'removed')")
         .bind(id),
@@ -486,23 +540,52 @@ async function reportJob(db, request, env, id, today) {
   return json({ ok: true });
 }
 
-async function closeJob(db, request, id) {
-  const { token } = await readBody(request);
+async function manageJob(db, request, id, today, action) {
+  const { token, accepted } = await readBody(request);
   if (typeof token !== 'string' || !token) throw new Problem(400, 'bad');
-  const job = await db
-    .prepare('SELECT status FROM jobs WHERE id = ? AND token_hash = ?')
-    .bind(id, await sha256(token))
-    .first();
-  if (!job) throw new Problem(404, 'notfound');
-  if (job.status === 'open') {
-    await db.prepare("UPDATE jobs SET status = 'filled', phone = '' WHERE id = ? AND status = 'open'").bind(id).run();
+  const hash = await sha256(token);
+  if (action === 'close') {
+    const closed = await db.prepare(
+      `UPDATE jobs SET status = 'filled', phone = '' WHERE id = ? AND token_hash = ? AND status IN ${activeStates}
+       RETURNING id`,
+    ).bind(id, hash).first();
+    if (!closed) throw new Problem(404, 'notfound');
+    return json({ ok: true });
   }
-  return json({ ok: true });
+
+  // Recheck the count the employer confirmed in the write itself, not in a prior read.
+  const target = `id = ? AND token_hash = ? AND day >= ? AND status IN ${activeStates} AND ${acceptedCount} = ?`;
+  if (action === 'delete') {
+    const deleted = 'SELECT id FROM deleted_posts WHERE id = ? AND token_hash = ?';
+    const [, , , , , check] = await db.batch([
+      db.prepare(`INSERT OR IGNORE INTO deleted_posts(id, token_hash, end_day)
+                  SELECT id, token_hash, end_day FROM jobs WHERE ${target}`).bind(id, hash, today, 0),
+      ...['reports', 'acceptance_contacts', 'acceptances'].map(table =>
+        db.prepare(`DELETE FROM ${table} WHERE job_id IN (${deleted})`).bind(id, hash)),
+      db.prepare(`DELETE FROM jobs WHERE id IN (${deleted})`).bind(id, hash),
+      db.prepare(deleted).bind(id, hash),
+    ]);
+    if (check.results.length) return json({ ok: true });
+  } else {
+    if (!Number.isInteger(accepted) || accepted < 1 || accepted > PEOPLE.at(-1)) throw new Problem(400, 'bad');
+    const [changed] = await db.batch([
+      db.prepare(`UPDATE jobs SET status = 'cancelled', phone = '', lat = 0, lon = 0 WHERE ${target}`)
+        .bind(id, hash, today, accepted),
+      db.prepare(`DELETE FROM acceptance_contacts WHERE job_id IN
+                  (SELECT id FROM jobs WHERE id = ? AND token_hash = ? AND status = 'cancelled')`).bind(id, hash),
+    ]);
+    if (changed.meta.changes) return json({ ok: true });
+  }
+  const job = await db.prepare('SELECT status, day FROM jobs WHERE id = ? AND token_hash = ?').bind(id, hash).first();
+  if (!job) throw new Problem(404, 'notfound');
+  if (job.day < today) throw new Problem(409, 'tooLate');
+  if (action === 'cancel' && job.status === 'cancelled') return json({ ok: true });
+  throw new Problem(409, 'bookingsChanged');
 }
 
 const marks = (list) => list.map(() => '?').join(', ');
 
-// Two queries for any number of posts: D1 limits queries per request and parameters per query.
+// Batch by ID: D1 limits queries per request and parameters per query.
 async function mine(db, request, today) {
   const { items } = await readBody(request, MAX_MINE_BODY);
   if (!Array.isArray(items) || items.length > MAX_MINE) throw new Problem(400, 'bad');
@@ -519,7 +602,7 @@ async function mine(db, request, today) {
     .bind(...ids, today)
     .all();
   const owned = new Map(results.filter((job) => job.token_hash === wanted.get(job.id)).map((job) => [job.id, job]));
-  const shared = [...owned.values()].filter((job) => job.accepted && job.status !== 'removed').map((job) => job.id);
+  const shared = [...owned.values()].filter((job) => job.accepted && !['removed', 'cancelled'].includes(job.status)).map((job) => job.id);
   const contacts = new Map(shared.map((id) => [id, []]));
   if (shared.length) {
     const { results: rows } = await db
@@ -532,9 +615,18 @@ async function mine(db, request, today) {
   }
   const jobs = ids.filter((id) => owned.has(id)).map((id) => {
     const { token_hash: _, ...job } = owned.get(id);
+    if (job.status === 'full') {
+      job.status = 'filled';
+      if (job.day >= today) job.reopens = true;
+    }
     return { ...job, contacts: contacts.get(id) || [], when: whenOf(job.day, today) };
   });
-  return json({ jobs });
+  const missing = ids.filter((id) => !owned.has(id));
+  if (!missing.length) return json({ jobs });
+  const { results: deleted } = await db.prepare(
+    `SELECT id, token_hash FROM deleted_posts WHERE id IN (${marks(missing)})`,
+  ).bind(...missing).all();
+  return json({ jobs, deleted: deleted.filter((p) => p.token_hash === wanted.get(p.id)).map((p) => p.id) });
 }
 
 function pushEndpoint(value) {
@@ -761,15 +853,16 @@ export async function handle(request, env, now = Date.now(), waitUntil = () => {
       if (request.method !== 'GET') throw new Problem(405, 'method');
       return await getJob(db, single[1], today);
     }
-    const match = path.match(/^\/api\/jobs\/([\w-]{6,40})\/(call|accept|receipt|report|close)$/);
+    const match = path.match(/^\/api\/jobs\/([\w-]{6,40})\/(call|accept|receipt|withdraw|report|close|delete|cancel)$/);
     if (match) {
       if (request.method !== 'POST') throw new Problem(405, 'method');
       const [, id, action] = match;
       if (action === 'call') return await callJob(db, id, today);
       if (action === 'accept') return await acceptJob(db, request, id, today);
       if (action === 'receipt') return await readReceipt(db, request, id, today);
+      if (action === 'withdraw') return await withdraw(db, request, id, today);
       if (action === 'report') return await reportJob(db, request, env, id, today);
-      return await closeJob(db, request, id);
+      return await manageJob(db, request, id, today, action);
     }
     throw new Problem(404, 'notfound');
   } catch (error) {

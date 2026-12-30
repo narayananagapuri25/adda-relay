@@ -219,7 +219,152 @@ test('only one worker can take the last place, and a retry never takes another',
   const filled = await mine();
   assert.deepEqual([filled.people, filled.accepted, filled.status], [2, 2, 'filled']);
   assert.deepEqual(filled.contacts.map(c => c.phone).sort(), [first.phone, winner.phone]);
+  assert.equal(filled.reopens, true);
+  assert.ok(!JSON.stringify(filled).includes(job().phone));
+  assert.equal((await call('POST', `${path}/close`, post)).status, 200);
   assert.equal((await env.DB.prepare('SELECT phone FROM jobs WHERE id = ?').bind(post.id).first()).phone, '');
+  assert.equal((await call('POST', `${path}/withdraw`, { worker: first.worker })).status, 200);
+  assert.deepEqual(await near(), [], 'Enough people overrides automatic reopening');
+  assert.equal((await mine()).contacts[0].phone, winner.phone);
+});
+
+test('a group can give back all its places without disturbing another booking or a later rebooking', async () => {
+  const { call } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job({ when: 'tomorrow' }));
+  const path = `/api/jobs/${post.id}`;
+  const request = (action, body) => call('POST', `${path}/${action}`, body);
+  const owner = async () => (await call('POST', '/api/mine', { items: [post] })).body.jobs[0];
+  const leader = claim({ places: 2 });
+  const other = claim({ name: 'Rani', phone: '8000000002' });
+  for (const worker of [leader, other]) assert.equal((await request('accept', worker)).status, 200);
+  assert.equal((await request('withdraw', { worker: post.token, phone: leader.phone })).status, 404);
+  assert.equal((await request('withdraw', { phone: leader.phone })).status, 400);
+  assert.equal((await request('call')).status, 410);
+  const key = { worker: leader.worker };
+  for (let i = 0; i < 2; i++) assert.deepEqual((await request('withdraw', key)).body, { ok: true });
+  assert.deepEqual((await request('receipt', key)).body, { error: 'withdrawn' });
+  assert.deepEqual((await request('accept', leader)).body, { error: 'withdrawn' });
+  const remaining = await owner();
+  assert.deepEqual([remaining.status, remaining.accepted], ['open', 1]);
+  assert.deepEqual(remaining.contacts, [{ name: other.name, phone: other.phone, places: 1 }]);
+  assert.equal((await call('GET', path)).body.job.people, 2);
+  assert.equal((await request('call')).body.phone, job().phone);
+  const fresh = claim({ places: 2 });
+  assert.equal((await request('accept', fresh)).status, 200);
+  assert.equal((await request('withdraw', key)).status, 200);
+  assert.equal((await owner()).accepted, 3);
+  assert.equal((await request('receipt', { worker: fresh.worker })).body.places, 2);
+});
+
+test('withdrawal never reopens manually closed, legacy filled or reported work', async () => {
+  for (const state of ['closed', 'legacy', 'reported']) {
+    const { call, env } = setup();
+    const { body: post } = await call('POST', '/api/jobs', job({ people: state === 'closed' ? 2 : 1 }));
+    const path = `/api/jobs/${post.id}`;
+    const worker = claim();
+    await call('POST', `${path}/accept`, worker);
+    if (state === 'closed') await call('POST', `${path}/close`, post);
+    if (state === 'legacy') env.DB.db.exec("UPDATE jobs SET status = 'filled', phone = ''");
+    if (state === 'reported') {
+      for (const ip of ['1.1.1.1', '2.2.2.2', '3.3.3.3']) await call('POST', `${path}/report`, {}, { ip });
+    }
+    const result = await call('POST', `${path}/withdraw`, { worker: worker.worker });
+    assert.equal(result.status, state === 'reported' ? 410 : 200, state);
+    assert.equal((await call('POST', `${path}/call`)).status, 410);
+    assert.deepEqual((await call('GET', '/api/jobs?lat=17.49&lon=78.42')).body.jobs, []);
+    assert.equal((await env.DB.prepare('SELECT phone FROM jobs').first()).phone, '');
+  }
+});
+
+test('only the owner can delete an unbooked post and delayed retries cannot restore it', async () => {
+  const { call, env } = setup();
+  const data = job({ id: crypto.randomUUID(), token: crypto.randomUUID() });
+  const { body: post } = await call('POST', '/api/jobs', data);
+  const path = `/api/jobs/${post.id}`;
+  const { worker } = claim();
+  await call('POST', `${path}/report`, {});
+  await call('POST', `${path}/accept`, claim({ worker }));
+  assert.equal((await call('POST', `${path}/delete`, { token: worker })).status, 404);
+  assert.equal((await call('POST', `${path}/delete`, post)).body.error, 'bookingsChanged');
+  await call('POST', `${path}/withdraw`, { worker });
+  assert.equal((await call('POST', `${path}/delete`, { token: worker })).status, 404);
+  for (let i = 0; i < 2; i++) assert.deepEqual((await call('POST', `${path}/delete`, post)).body, { ok: true });
+  assert.equal((await call('POST', '/api/jobs', data)).status, 409);
+  assert.equal((await call('POST', `${path}/accept`, claim())).status, 410);
+  assert.equal((await call('GET', path)).body.error, 'cancelled');
+  assert.equal((await call('POST', `${path}/receipt`, { worker })).body.error, 'cancelled');
+  assert.deepEqual((await call('POST', '/api/mine', { items: [post] })).body, { jobs: [], deleted: [post.id] });
+  assert.deepEqual((await call('POST', '/api/mine', { items: [{ id: post.id, token: worker }] })).body.deleted, []);
+  for (const table of ['jobs', 'acceptances', 'acceptance_contacts', 'reports']) {
+    assert.equal((await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first()).n, 0, table);
+  }
+  await call('POST', '/api/mine', { items: [] }, { now: NOW + DAY });
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM deleted_posts').first()).n, 0);
+});
+
+test('a simultaneous acceptance and deletion cannot both succeed', async () => {
+  const { call } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job());
+  const path = `/api/jobs/${post.id}`;
+  const worker = claim();
+  const [accepted, deleted] = await Promise.all([
+    call('POST', `${path}/accept`, worker), call('POST', `${path}/delete`, post),
+  ]);
+  const receipt = await call('POST', `${path}/receipt`, { worker: worker.worker });
+  assert.deepEqual([accepted.status, deleted.status, receipt.status],
+    deleted.status === 200 ? [410, 200, 410] : [200, 409, 200]);
+});
+
+test('cancelling booked work verifies the current count and leaves only private cancellation receipts', async () => {
+  const { call, env } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job({ days: 3, when: 'tomorrow' }));
+  const path = `/api/jobs/${post.id}`;
+  const action = (name, body, options) => call('POST', `${path}/${name}`, body, options);
+  const workers = [claim({ places: 2 }), claim({ phone: '8000000002' })];
+  for (const w of workers) await action('accept', w);
+  assert.equal((await action('cancel', { token: workers[0].worker, accepted: 3 })).status, 404);
+  assert.equal((await action('cancel', post)).status, 400);
+  assert.equal((await action('cancel', { ...post, accepted: 2 })).body.error, 'bookingsChanged');
+  assert.equal((await action('close', post)).status, 200);
+  for (let i = 0; i < 2; i++) assert.deepEqual((await action('cancel', { ...post, accepted: 3 })).body, { ok: true });
+  for (const w of workers) {
+    assert.deepEqual((await action('receipt', { worker: w.worker }, { now: NOW + 2 * DAY })).body,
+      { day: '2026-06-11', days: 3, work: 'paint', pay: 900, places: w.places || 1, cancelled: true });
+    assert.equal((await action('withdraw', { worker: w.worker })).body.error, 'cancelled');
+    assert.equal((await action('accept', w)).body.error, 'cancelled');
+  }
+  assert.equal((await action('receipt', { worker: post.token })).status, 404);
+  assert.equal((await action('call')).body.error, 'cancelled');
+  assert.equal((await call('GET', path)).body.error, 'cancelled');
+  assert.equal((await action('delete', post)).status, 409);
+  const [own] = (await call('POST', '/api/mine', { items: [post] })).body.jobs;
+  assert.deepEqual([own.status, own.contacts], ['cancelled', []]);
+  assert.deepEqual(await env.DB.prepare('SELECT phone, lat, lon FROM jobs').first(), { phone: '', lat: 0, lon: 0 });
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM acceptance_contacts').first()).n, 0);
+  assert.equal((await action('receipt', workers[0], { now: NOW + 4 * DAY })).status, 404);
+});
+
+test('the first midnight after work starts in India closes all three actions, not the remaining work days', async () => {
+  const midnight = Date.UTC(2026, 5, 10, 18, 30);
+  for (const name of ['withdraw', 'delete', 'cancel']) {
+    for (const now of [midnight - 1, midnight]) {
+      const { call } = setup();
+      const { body: post } = await call('POST', '/api/jobs', job({ people: 1, days: 3 }));
+      const worker = claim();
+      const path = `/api/jobs/${post.id}`;
+      if (name !== 'delete') await call('POST', `${path}/accept`, worker);
+      const body = name === 'withdraw' ? { worker: worker.worker } : { ...post, accepted: 1 };
+      const result = await call('POST', `${path}/${name}`, body, { now });
+      if (now < midnight) {
+        assert.deepEqual(result.body, { ok: true }, name);
+      } else {
+        assert.deepEqual([result.status, result.body.error], [409, 'tooLate'], name);
+        const [own] = (await call('POST', '/api/mine', { items: [post] }, { now })).body.jobs;
+        assert.equal(own.contacts.length, name === 'delete' ? 0 : 1);
+        assert.equal((await call('GET', path, undefined, { now })).status, 410);
+      }
+    }
+  }
 });
 
 test('one-person work disappears on acceptance; closed, removed and expired jobs reject late workers', async () => {

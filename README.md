@@ -22,7 +22,7 @@ correct a name or number. This does not switch users or change previous jobs.
 **Navigation** — use the arrow or browser Back to return one step. Browser
 Forward revisits a screen without submitting it. The house starts over. You can
 leave a pending search; a late result won't pull you back. Wait for confirmation
-when sending, accepting, closing or reporting work.
+when sending, accepting, closing, cancelling, deleting or reporting work.
 
 **Post work** — pick the work picture → how many people → daily pay per
 person → today or tomorrow → how many days (1–30, using − and + or by typing) →
@@ -34,7 +34,7 @@ number of days and **Edit pay** changes only the rate. After sending, tap
 **WhatsApp** to share the work. **My posted work** shows how many workers have
 accepted. Tap a shared name to call that person; a name that took several places
 shows how many people are coming. Tap **Refresh** for an update, **WhatsApp** to
-share again, or **Enough people** to close early.
+share again, or **Enough people** to stop hiring without cancelling existing bookings.
 
 **Choosing a place** — like other map apps, there are three ways: tap the pin to
 use the phone's location, type an area, village or landmark and pick a result, or
@@ -58,6 +58,22 @@ fewer places are left by then, the app says so and offers the number still free.
 **WhatsApp** on a card shares the work with a link that opens it directly.
 **Tell me about new work here** turns on alerts for that place (see below).
 
+**Changing plans** — before or on the **first work day** (India time), check
+the job, dates and pay, then confirm or go back. A change covers all days.
+
+* **My accepted work → Cancel my work** releases the entire booking, including
+  everyone in your group. Tell the employer and your group first. You can book
+  again with a new acceptance if there is still space.
+* **My posted work → Delete post** removes a post nobody has booked. If someone
+  accepts before you confirm, nothing is deleted. Check the updated list.
+* **My posted work → Cancel work** cancels a booked job for everyone. Call the
+  workers first: there is no automatic call, SMS or push for cancellations.
+  **Cancelled by employer** appears on their saved work when they reopen the app
+  online, return to it or reconnect. The saved work screen also checks while open.
+  If offline, check again before travelling.
+* **Enough people** is different: it stops further hiring, but the workers already
+  booked can still work. If someone later cancels, the post stays closed.
+
 **Pay** — the employer pays the worker directly. After receiving the wage, the
 worker taps **I got paid** on that job. Tap **Undo** to correct a mistake. This
 checkmark stays in the worker's browser until the last work day ends (India time).
@@ -65,13 +81,15 @@ It does not transfer money, verify payment or send anything to the employer.
 
 For a three-person job, a mestri can take two places and leave one for other
 workers. An acceptance that does not fit the places left is refused as a whole,
-never split. The last acceptance closes the job and clears the employer's number in the same
-D1 transaction. New searches exclude it immediately. Open job cards refresh every
+never split. The last acceptance hides the job and disables calls in the same
+D1 transaction. A withdrawal can reopen a full post and return the places in
+one transaction. Older filled posts whose phone numbers were already erased
+stay closed. Open job cards refresh every
 15 seconds while visible and when the worker returns. A stale card cannot book a
 filled job. The posting device saves a private management key before publishing.
 Workers save a different random key per job before accepting. If the response is
 lost, a receipt lookup can recover the job without sharing contact details again.
-The same number can accept a job only once (for one or more places) and cannot
+The same number can have only one active booking per job and cannot
 accept its own post. Numbers are self-declared: the app cannot prove identity or
 that a call connected.
 
@@ -129,16 +147,22 @@ those on iPhone, use separate storage. Use the same installation for ongoing wor
   OpenStreetMap's Photon geocoder, falling back to Nominatim. Your network address
   is not forwarded. Map images load directly from `tile.openstreetmap.org`.
   The last 3 places you confirm are kept only in this browser.
-* A poster's number is shown to anyone who taps **Call** and is erased when the
-  job fills, closes or is removed, or after its first work day. A worker's name and mobile are stored per job
+* A poster's number is shown only to people who tap **Call** on an open job.
+  While full it is kept private in case a place opens up. It is erased on
+  **Enough people**, deletion, cancellation or removal, or on the first submission
+  after the first work day. A worker's name and mobile are stored per job
   only on confirmed acceptance. Only the matching private posting key can retrieve
-  them through **My posted work**, including after the job fills. Never share
+  them through **My posted work**, including after the job fills. A withdrawal
+  deletes that worker's contact. Cancelling the whole job clears the work site and
+  all its contacts, retaining cancellation receipts until the last day. Never share
   this browser or its keys with anyone who should not have access.
 * The database stores hashes of job keys. A separate `acceptance_contacts` table
   is created automatically alongside existing reservations. Older acceptances
-  still count without a contact. Job and contact access ends when the last work
-  day ends (India time); the next POST deletes expired jobs, contacts,
-  reservations, reports and alerts.
+  still count without a contact. To prevent a delayed retry from undoing a change,
+  withdrawals keep a zero-place reservation and deletions keep only the post ID,
+  management key hash and expiry in `deleted_posts`. Job and contact access
+  ends when the last work day ends (India time); the next POST deletes expired
+  jobs, contacts, reservations, deletion records, reports and alerts.
 * Reporting removes the job from your results until you reload the app.
   Posts with 3 reports (each network counts once a day) are hidden for everyone.
 * Adda Relay has no daily usage quotas per phone or network, including for place
@@ -196,8 +220,8 @@ reach the internet.
 Optional browser regression tests: with Playwright and its Chromium browser
 available, run `node --test tests/navigation.cjs` after building. They load the
 built page with simulated responses, without contacting production, and cover
-navigation, posting multi-day work, a group acceptance that has to take fewer
-places, shared job links and the poster.
+navigation, posting multi-day work, group bookings, withdrawals, deletion,
+cancellation notices, shared job links and the poster.
 
 Edit the page in [`src/index.html`](src/index.html) and the service worker in
 [`src/sw.js`](src/sw.js), then run the build. Never edit the generated files in
@@ -208,7 +232,7 @@ inline script and style.
 
 All spoken prompts are listed in [`tools/speech.json`](tools/speech.json) as
 `key: [Telugu, Hindi, English]`. They were generated offline once and are committed as
-small `.voice` files (12 kHz, 8-bit log-companded mono, about 16 MB in total), so the
+small `.voice` files (12 kHz, 8-bit log-companded mono, about 19 MB in total), so the
 site needs no speech service and no build step. Suggested rates have full recordings;
 other amounts are announced in rupees, digit by digit, in the selected language.
 
