@@ -1,43 +1,85 @@
 // Adda Relay API. Runs as a Cloudflare Pages Function with a D1 database bound as DB.
-export const WORK = ['paint', 'clean', 'move', 'build'];
+export const WORK = ['labour', 'build', 'mason', 'paint', 'farm', 'move', 'clean', 'domestic', 'fix'];
 export const PEOPLE = [1, 2, 3, 4, 5, 6, 8, 10];
 export const MAX_PAY = 99_999;
+export const MAX_DAYS = 30;
 export const LANGS = ['te', 'hi', 'en'];
-export const LIMITS = { post: 5, call: 40, accept: 20, receipt: 40, report: 10, mine: 60, place: 300 };
+// Only place lookups are limited, because they use free OpenStreetMap geocoders that ask for light use.
+export const LIMITS = { place: 300 };
 export const RADII_KM = [10, 25, 50];
 export const RADIUS_KM = 25;
-export const MAX_OPEN_PER_PHONE = 3;
+export const ALERT_KM = 25;
+export const ALERT_DAYS = 30;
+// The free Workers plan allows 50 outgoing requests per invocation.
+export const MAX_ALERTS_PER_JOB = 40;
+export const MAX_MINE = 50;
 export const HIDE_AT_REPORTS = 3;
 const MAX_RESULTS = 30;
 const MAX_BODY = 2000;
+const MAX_MINE_BODY = 6000;
 const DAY_MS = 86400000;
 const IST_MS = 19800000;
+const PUSH_TTL_S = 21600;
+const PUSH_CONTACT = 'https://github.com/narayananagapuri25/adda-relay';
+const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/;
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS jobs(
     id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, work TEXT NOT NULL, people INTEGER NOT NULL,
     pay INTEGER NOT NULL, day TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, phone TEXT NOT NULL,
     lang TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, reports INTEGER NOT NULL DEFAULT 0,
-    status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL)`,
+    status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL,
+    days INTEGER NOT NULL DEFAULT 1, end_day TEXT NOT NULL DEFAULT '')`,
   'CREATE INDEX IF NOT EXISTS jobs_find ON jobs(status, day, lat)',
   'CREATE INDEX IF NOT EXISTS jobs_phone ON jobs(phone, status)',
   'CREATE INDEX IF NOT EXISTS jobs_day ON jobs(day)',
   'CREATE TABLE IF NOT EXISTS hits(key TEXT PRIMARY KEY, count INTEGER NOT NULL, day TEXT NOT NULL)',
   'CREATE INDEX IF NOT EXISTS hits_day ON hits(day)',
   'CREATE TABLE IF NOT EXISTS reports(job_id TEXT NOT NULL, who TEXT NOT NULL, PRIMARY KEY(job_id, who))',
-  'CREATE TABLE IF NOT EXISTS acceptances(job_id TEXT NOT NULL, worker TEXT NOT NULL, PRIMARY KEY(job_id, worker))',
+  `CREATE TABLE IF NOT EXISTS acceptances(
+    job_id TEXT NOT NULL, worker TEXT NOT NULL, places INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(job_id, worker))`,
   // Existing reservations predate contact sharing and must not acquire contact details on retry.
   `CREATE TABLE IF NOT EXISTS acceptance_contacts(
     job_id TEXT NOT NULL, worker TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL,
     PRIMARY KEY(job_id, worker), UNIQUE(job_id, phone))`,
+  'CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+  `CREATE TABLE IF NOT EXISTS alerts(
+    id TEXT PRIMARY KEY, endpoint TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL,
+    lat REAL NOT NULL, lon REAL NOT NULL, lang TEXT NOT NULL, until TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+  'CREATE INDEX IF NOT EXISTS alerts_find ON alerts(lat, lon)',
+  'CREATE INDEX IF NOT EXISTS alerts_until ON alerts(until)',
+];
+// Columns added after the first release. Older databases get them on first use.
+const COLUMNS = [
+  ['jobs', 'days', 'INTEGER NOT NULL DEFAULT 1'],
+  ['jobs', 'end_day', "TEXT NOT NULL DEFAULT ''"],
+  ['acceptances', 'places', 'INTEGER NOT NULL DEFAULT 1'],
+];
+const AFTER_COLUMNS = [
+  'CREATE INDEX IF NOT EXISTS jobs_end ON jobs(end_day)',
+  "UPDATE jobs SET end_day = day WHERE end_day = ''",
 ];
 const ready = new WeakMap();
-const acceptedCount = '(SELECT COUNT(*) FROM acceptances WHERE job_id = jobs.id)';
+const vapidKeys = new WeakMap();
+const acceptedCount = '(SELECT COALESCE(SUM(places), 0) FROM acceptances WHERE job_id = jobs.id)';
+
+const WORK_TEXT = {
+  labour: ['రోజు కూలి పని', 'दिहाड़ी मज़दूरी', 'Daily labour'],
+  build: ['నిర్మాణ పని', 'निर्माण में मदद', 'Building helper'],
+  mason: ['తాపీ మేస్త్రీ', 'राजमिस्त्री', 'Mason'],
+  paint: ['పెయింటింగ్', 'पुताई', 'Painting'],
+  farm: ['వ్యవసాయ పని', 'खेती का काम', 'Farm work'],
+  move: ['లోడింగ్, సామాను మోత', 'लोडिंग, सामान ढुलाई', 'Loading & moving'],
+  clean: ['శుభ్రం చేయడం', 'सफ़ाई', 'Cleaning'],
+  domestic: ['ఇంటి పని', 'घर का काम', 'House help'],
+  fix: ['రిపేరు పని', 'मरम्मत का काम', 'Repair work'],
+};
 
 class Problem extends Error {
-  constructor(status, code) {
+  constructor(status, code, extra = {}) {
     super(code);
     this.status = status;
+    this.extra = extra;
   }
 }
 
@@ -48,16 +90,39 @@ const json = (body, status = 200) =>
   });
 
 export const istDay = (ms) => new Date(ms + IST_MS).toISOString().slice(0, 10);
+const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+const whenOf = (day, today) => (day === today ? 'today' : day > today ? 'tomorrow' : 'ongoing');
+const utf8 = (text) => new TextEncoder().encode(text);
 
 async function sha256(text) {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  const bytes = await crypto.subtle.digest('SHA-256', utf8(text));
   return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function randomId(bytes) {
-  const raw = crypto.getRandomValues(new Uint8Array(bytes));
-  return btoa(String.fromCharCode(...raw)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64u = (bytes) =>
+  btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+function fromB64u(text) {
+  if (typeof text !== 'string' || !/^[\w-]+={0,2}$/.test(text)) return null;
+  const plain = text.replace(/=+$/, '').replace(/-/g, '+').replace(/_/g, '/');
+  try {
+    return Uint8Array.from(atob(plain + '='.repeat((4 - (plain.length % 4)) % 4)), (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
 }
+
+function concat(...parts) {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
+const randomId = (bytes) => b64u(crypto.getRandomValues(new Uint8Array(bytes)));
 
 export function normalizePhone(value) {
   if (typeof value !== 'string' || !/^\+?[\d ()-]+$/.test(value.trim())) return '';
@@ -85,10 +150,34 @@ function distanceKm(lat1, lon1, lat2, lon2) {
   return 12742 * Math.asin(Math.sqrt(a));
 }
 
+function box(lat, lon, km) {
+  const dLat = km / 111.2;
+  const dLon = km / (111.2 * Math.cos((lat * Math.PI) / 180));
+  return [lat - dLat, lat + dLat, lon - dLon, lon + dLon];
+}
+
+async function migrate(db) {
+  await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+  const have = {};
+  for (const table of new Set(COLUMNS.map(([t]) => t))) {
+    const { results } = await db.prepare(`PRAGMA table_info(${table})`).all();
+    have[table] = new Set(results.map((column) => column.name));
+  }
+  for (const [table, column, type] of COLUMNS) {
+    if (have[table].has(column)) continue;
+    try {
+      await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).run();
+    } catch (error) {
+      if (!/duplicate column/i.test(String(error?.message))) throw error;
+    }
+  }
+  await db.batch(AFTER_COLUMNS.map((sql) => db.prepare(sql)));
+}
+
 function setup(db) {
   let pending = ready.get(db);
   if (!pending) {
-    pending = db.batch(SCHEMA.map((sql) => db.prepare(sql))).catch((error) => {
+    pending = migrate(db).catch((error) => {
       ready.delete(db);
       throw error;
     });
@@ -97,9 +186,9 @@ function setup(db) {
   return pending;
 }
 
-async function readBody(request) {
+async function readBody(request, max = MAX_BODY) {
   const text = await request.text();
-  if (text.length > MAX_BODY) throw new Problem(413, 'big');
+  if (text.length > max) throw new Problem(413, 'big');
   if (!text) return {};
   try {
     const body = JSON.parse(text);
@@ -124,12 +213,16 @@ async function limit(db, action, who, today) {
 }
 
 function cleanup(db, today) {
+  const ended = 'SELECT id FROM jobs WHERE end_day < ?';
   return db.batch([
-    db.prepare('DELETE FROM reports WHERE job_id IN (SELECT id FROM jobs WHERE day < ?)').bind(today),
-    db.prepare('DELETE FROM acceptance_contacts WHERE job_id IN (SELECT id FROM jobs WHERE day < ?)').bind(today),
-    db.prepare('DELETE FROM acceptances WHERE job_id IN (SELECT id FROM jobs WHERE day < ?)').bind(today),
-    db.prepare('DELETE FROM jobs WHERE day < ?').bind(today),
+    db.prepare(`DELETE FROM reports WHERE job_id IN (${ended})`).bind(today),
+    db.prepare(`DELETE FROM acceptance_contacts WHERE job_id IN (${ended})`).bind(today),
+    db.prepare(`DELETE FROM acceptances WHERE job_id IN (${ended})`).bind(today),
+    db.prepare('DELETE FROM jobs WHERE end_day < ?').bind(today),
+    // Workers can call only until work starts, so the employer's number is not kept after that.
+    db.prepare("UPDATE jobs SET phone = '' WHERE day < ? AND phone <> ''").bind(today),
     db.prepare('DELETE FROM hits WHERE day < ?').bind(today),
+    db.prepare('DELETE FROM alerts WHERE until < ?').bind(today),
   ]);
 }
 
@@ -141,23 +234,34 @@ async function listJobs(db, url, today, tomorrow) {
   if (!inIndia(lat, lon)) throw new Problem(400, 'where');
   if (work && !WORK.includes(work)) throw new Problem(400, 'bad');
   if (!RADII_KM.includes(radius)) throw new Problem(400, 'bad');
-  const dLat = radius / 111.2;
-  const dLon = radius / (111.2 * Math.cos((lat * Math.PI) / 180));
   const { results } = await db
     .prepare(
-      `SELECT id, work, people - ${acceptedCount} AS people, pay, day, lat, lon FROM jobs
+      `SELECT id, work, people - ${acceptedCount} AS people, pay, days, day, lat, lon FROM jobs
        WHERE status = 'open' AND day IN (?, ?) AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?
        AND (? = '' OR work = ?) LIMIT 500`,
     )
-    .bind(today, tomorrow, lat - dLat, lat + dLat, lon - dLon, lon + dLon, work, work)
+    .bind(today, tomorrow, ...box(lat, lon, radius), work, work)
     .all();
   const jobs = results
-    .map((job) => ({ ...job, when: job.day === today ? 'today' : 'tomorrow', km: distanceKm(lat, lon, job.lat, job.lon) }))
-    .filter((job) => job.km <= radius)
+    .map((job) => ({ ...job, when: whenOf(job.day, today), km: distanceKm(lat, lon, job.lat, job.lon) }))
+    .filter((job) => job.km <= radius && job.people > 0)
     .sort((a, b) => a.day.localeCompare(b.day) || a.km - b.km)
     .slice(0, MAX_RESULTS)
     .map(({ day, km, ...job }) => ({ ...job, km: Math.round(km * 10) / 10 }));
   return json({ jobs });
+}
+
+async function getJob(db, id, today) {
+  const job = await db
+    .prepare(
+      `SELECT id, work, people - ${acceptedCount} AS people, pay, days, day, lat, lon FROM jobs
+       WHERE id = ? AND status = 'open' AND day >= ?`,
+    )
+    .bind(id, today)
+    .first();
+  if (!job || job.people < 1) throw new Problem(410, 'gone');
+  const { day, ...rest } = job;
+  return json({ job: { ...rest, when: whenOf(day, today) } });
 }
 
 const GEO_AGENT = 'AddaRelay/1.0 (+https://github.com/narayananagapuri25/adda-relay)';
@@ -267,13 +371,15 @@ async function findPlace(db, request, env, url, today) {
   });
 }
 
-async function postJob(db, request, env, today, tomorrow, now) {
+async function postJob(db, request, today, tomorrow, now, waitUntil) {
   const body = await readBody(request);
   const lat = Number(body.lat);
   const lon = Number(body.lon);
   const phone = normalizePhone(body.phone);
+  const days = body.days ?? 1;
   if (!WORK.includes(body.work) || !PEOPLE.includes(body.people)) throw new Problem(400, 'bad');
   if (!Number.isInteger(body.pay) || body.pay < 1 || body.pay > MAX_PAY) throw new Problem(400, 'badpay');
+  if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) throw new Problem(400, 'bad');
   if (!['today', 'tomorrow'].includes(body.when) || !LANGS.includes(body.lang)) throw new Problem(400, 'bad');
   if (body.consent !== true) throw new Problem(400, 'consent');
   if (!inIndia(lat, lon)) throw new Problem(400, 'where');
@@ -287,39 +393,28 @@ async function postJob(db, request, env, today, tomorrow, now) {
   const id = body.id ?? randomId(9);
   const token = body.token ?? randomId(18);
   const hash = await sha256(token);
-  const alreadyPosted = () => db.prepare('SELECT id FROM jobs WHERE id = ? AND token_hash = ?').bind(id, hash).first();
-  if (body.id && await alreadyPosted()) return json({ id, token }, 201);
-  await limit(db, 'post', await visitor(request, env, today), today);
+  const day = body.when === 'today' ? today : tomorrow;
+  const job = {
+    id, work: body.work, people: body.people, pay: body.pay, days, day,
+    lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000,
+  };
   const created = await db
     .prepare(
-      `INSERT INTO jobs(id, token_hash, work, people, pay, day, lat, lon, phone, lang, created_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-       WHERE (SELECT COUNT(*) FROM jobs WHERE phone = ? AND status = 'open' AND day >= ?) < ?
-       ON CONFLICT(id) DO NOTHING`,
+      `INSERT INTO jobs(id, token_hash, work, people, pay, day, days, end_day, lat, lon, phone, lang, created_at)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
     )
-    .bind(
-      id,
-      hash,
-      body.work,
-      body.people,
-      body.pay,
-      body.when === 'today' ? today : tomorrow,
-      Math.round(lat * 1000) / 1000,
-      Math.round(lon * 1000) / 1000,
-      phone,
-      body.lang,
-      now,
-      phone,
-      today,
-      MAX_OPEN_PER_PHONE,
-    )
+    .bind(id, hash, job.work, job.people, job.pay, day, days, addDays(day, days - 1), job.lat, job.lon, phone, body.lang, now)
     .run();
-  if (!created.meta.changes && !await alreadyPosted()) throw new Problem(429, 'limit');
+  if (!created.meta.changes) {
+    const same = await db.prepare('SELECT id FROM jobs WHERE id = ? AND token_hash = ?').bind(id, hash).first();
+    if (same) return json({ id, token }, 201);
+    throw new Problem(409, 'bad');
+  }
+  waitUntil(notifyNearby(db, job, today, body.quiet));
   return json({ id, token }, 201);
 }
 
-async function callJob(db, request, env, id, today) {
-  await limit(db, 'call', await visitor(request, env, today), today);
+async function callJob(db, id, today) {
   const row = await db
     .prepare("UPDATE jobs SET calls = calls + 1 WHERE id = ? AND status = 'open' AND day >= ? RETURNING phone")
     .bind(id, today)
@@ -333,51 +428,53 @@ function reservationKey(id, worker) {
   return sha256(`${id}|${worker}`);
 }
 
-async function acceptJob(db, request, env, id, today) {
+async function acceptJob(db, request, id, today) {
   const body = await readBody(request);
   if (body.agreed !== true || body.share !== true) throw new Problem(400, 'consent');
   const key = await reservationKey(id, body.worker);
   const name = contactName(body.name);
   const phone = normalizePhone(body.phone);
+  const places = body.places ?? 1;
   if (!phone) throw new Problem(400, 'badphone');
-  await limit(db, 'accept', await visitor(request, env, today), today);
+  if (!Number.isInteger(places) || places < 1 || places > PEOPLE.at(-1)) throw new Problem(400, 'bad');
 
-  // Only a new, available place may record a contact. D1 commits these statements together.
+  // Only a new reservation that fits the places left may record a contact. D1 commits these statements together.
   const [, , , receipt] = await db.batch([
     db.prepare(
       `INSERT OR IGNORE INTO acceptance_contacts(job_id, worker, name, phone)
        SELECT id, ?, ?, ? FROM jobs
-       WHERE id = ? AND status = 'open' AND day >= ? AND phone <> ? AND ${acceptedCount} < people
+       WHERE id = ? AND status = 'open' AND day >= ? AND phone <> ? AND ${acceptedCount} + ? <= people
        AND NOT EXISTS (SELECT 1 FROM acceptances WHERE job_id = jobs.id AND worker = ?)`,
-    ).bind(key, name, phone, id, today, phone, key),
+    ).bind(key, name, phone, id, today, phone, places, key),
     db.prepare(
-      `INSERT OR IGNORE INTO acceptances(job_id, worker)
-       SELECT job_id, worker FROM acceptance_contacts WHERE job_id = ? AND worker = ?`,
-    ).bind(id, key),
+      `INSERT OR IGNORE INTO acceptances(job_id, worker, places)
+       SELECT job_id, worker, ? FROM acceptance_contacts WHERE job_id = ? AND worker = ?`,
+    ).bind(places, id, key),
     db.prepare(
       `UPDATE jobs SET status = 'filled', phone = ''
-       WHERE id = ? AND status = 'open' AND ${acceptedCount} = people`,
+       WHERE id = ? AND status = 'open' AND ${acceptedCount} >= people`,
     ).bind(id),
     db.prepare(
-      `SELECT day, status, EXISTS(SELECT 1 FROM acceptances WHERE job_id = jobs.id AND worker = ?) AS reserved
+      `SELECT day, days, status, people - ${acceptedCount} AS spare,
+       (SELECT places FROM acceptances WHERE job_id = jobs.id AND worker = ?) AS places
        FROM jobs WHERE id = ? AND day >= ? AND status IN ('open', 'filled')`,
     ).bind(key, id, today),
   ]);
   const job = receipt.results[0];
-  if (!job?.reserved) {
+  if (job?.places == null) {
+    if (job?.status === 'open' && job.spare > 0 && job.spare < places) throw new Problem(409, 'fewer', { left: job.spare });
     if (job?.status === 'open') throw new Problem(409, 'unavailable');
     throw new Problem(410, 'gone');
   }
-  return json({ ok: true, day: job.day });
+  return json({ ok: true, day: job.day, days: job.days, places: job.places });
 }
 
-async function readReceipt(db, request, env, id, today) {
+async function readReceipt(db, request, id, today) {
   const { worker } = await readBody(request);
   const key = await reservationKey(id, worker);
-  await limit(db, 'receipt', await visitor(request, env, today), today);
   const job = await db.prepare(
-    `SELECT day, work, pay, lat, lon FROM jobs JOIN acceptances ON job_id = jobs.id
-     WHERE jobs.id = ? AND worker = ? AND day >= ? AND status IN ('open', 'filled')`,
+    `SELECT day, days, work, pay, lat, lon, places FROM jobs JOIN acceptances ON job_id = jobs.id
+     WHERE jobs.id = ? AND worker = ? AND end_day >= ? AND status IN ('open', 'filled')`,
   ).bind(id, key, today).first();
   if (!job) throw new Problem(404, 'notfound');
   return json(job);
@@ -385,7 +482,6 @@ async function readReceipt(db, request, env, id, today) {
 
 async function reportJob(db, request, env, id, today) {
   const who = await visitor(request, env, today);
-  await limit(db, 'report', who, today);
   const job = await db.prepare('SELECT id FROM jobs WHERE id = ?').bind(id).first();
   if (!job) throw new Problem(404, 'notfound');
   const added = await db.prepare('INSERT OR IGNORE INTO reports(job_id, who) VALUES(?, ?)').bind(id, who).run();
@@ -415,36 +511,234 @@ async function closeJob(db, request, id) {
   return json({ ok: true });
 }
 
-async function mine(db, request, env, today) {
-  const { items } = await readBody(request);
-  if (!Array.isArray(items) || items.length > 10) throw new Problem(400, 'bad');
-  await limit(db, 'mine', await visitor(request, env, today), today);
-  const jobs = [];
+const marks = (list) => list.map(() => '?').join(', ');
+
+// Two queries for any number of posts: D1 limits queries per request and parameters per query.
+async function mine(db, request, today) {
+  const { items } = await readBody(request, MAX_MINE_BODY);
+  if (!Array.isArray(items) || items.length > MAX_MINE) throw new Problem(400, 'bad');
+  const wanted = new Map();
   for (const item of items) {
-    if (typeof item?.id !== 'string' || typeof item?.token !== 'string') continue;
-    const job = await db
-      .prepare(`SELECT id, work, people, ${acceptedCount} AS accepted, pay, day, calls, status
-                FROM jobs WHERE id = ? AND token_hash = ? AND day >= ?`)
-      .bind(item.id, await sha256(item.token), today)
-      .first();
-    if (job) {
-      const { day, ...rest } = job;
-      const contacts = job.accepted && job.status !== 'removed'
-        ? (await db.prepare('SELECT name, phone FROM acceptance_contacts WHERE job_id = ?').bind(job.id).all()).results
-        : [];
-      jobs.push({ ...rest, contacts, when: day === today ? 'today' : 'tomorrow' });
-    }
+    if (typeof item?.id !== 'string' || !/^[\w-]{6,40}$/.test(item.id) || typeof item?.token !== 'string') continue;
+    if (!wanted.has(item.id)) wanted.set(item.id, await sha256(item.token));
   }
+  if (!wanted.size) return json({ jobs: [] });
+  const ids = [...wanted.keys()];
+  const { results } = await db
+    .prepare(`SELECT id, token_hash, work, people, ${acceptedCount} AS accepted, pay, day, days, calls, status
+              FROM jobs WHERE id IN (${marks(ids)}) AND end_day >= ?`)
+    .bind(...ids, today)
+    .all();
+  const owned = new Map(results.filter((job) => job.token_hash === wanted.get(job.id)).map((job) => [job.id, job]));
+  const shared = [...owned.values()].filter((job) => job.accepted && job.status !== 'removed').map((job) => job.id);
+  const contacts = new Map(shared.map((id) => [id, []]));
+  if (shared.length) {
+    const { results: rows } = await db
+      .prepare(`SELECT c.job_id, c.name, c.phone, a.places FROM acceptance_contacts c
+                JOIN acceptances a ON a.job_id = c.job_id AND a.worker = c.worker
+                WHERE c.job_id IN (${marks(shared)}) ORDER BY c.rowid`)
+      .bind(...shared)
+      .all();
+    for (const { job_id: jobId, ...contact } of rows) contacts.get(jobId).push(contact);
+  }
+  const jobs = ids.filter((id) => owned.has(id)).map((id) => {
+    const { token_hash: _, ...job } = owned.get(id);
+    return { ...job, contacts: contacts.get(id) || [], when: whenOf(job.day, today) };
+  });
   return json({ jobs });
 }
 
-export async function handle(request, env, now = Date.now()) {
+function pushEndpoint(value) {
+  if (typeof value !== 'string' || value.length > 1000) return '';
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.port && !url.username && !url.password && PUSH_HOSTS.test(url.hostname)
+      ? url.href
+      : '';
+  } catch {
+    return '';
+  }
+}
+
+async function saveAlert(db, request, today, now) {
+  const body = await readBody(request);
+  const endpoint = pushEndpoint(body.endpoint);
+  const p256dh = fromB64u(body.keys?.p256dh);
+  const auth = fromB64u(body.keys?.auth);
+  const lat = Number(body.lat);
+  const lon = Number(body.lon);
+  if (!endpoint || p256dh?.length !== 65 || auth?.length !== 16 || !LANGS.includes(body.lang)) throw new Problem(400, 'bad');
+  if (!inIndia(lat, lon)) throw new Problem(400, 'where');
+  try {
+    await crypto.subtle.importKey('raw', p256dh, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  } catch {
+    throw new Problem(400, 'bad');
+  }
+  const until = istDay(now + ALERT_DAYS * DAY_MS);
+  await db
+    .prepare(
+      `INSERT INTO alerts(id, endpoint, p256dh, auth, lat, lon, lang, until, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, lat = excluded.lat,
+       lon = excluded.lon, lang = excluded.lang, until = excluded.until`,
+    )
+    // About 1 km is enough to find nearby work.
+    .bind(await sha256(endpoint), endpoint, b64u(p256dh), b64u(auth), Math.round(lat * 100) / 100,
+      Math.round(lon * 100) / 100, body.lang, until, now)
+    .run();
+  return json({ ok: true, until });
+}
+
+async function stopAlert(db, request) {
+  const { endpoint } = await readBody(request);
+  if (typeof endpoint !== 'string' || !endpoint) throw new Problem(400, 'bad');
+  await db.prepare('DELETE FROM alerts WHERE id = ?').bind(await sha256(pushEndpoint(endpoint) || endpoint)).run();
+  return json({ ok: true });
+}
+
+// VAPID keys are made once and kept in D1, so a fresh deployment needs no secrets.
+async function loadVapid(db) {
+  const read = () => db.prepare("SELECT value FROM settings WHERE key = 'vapid'").first();
+  let row = await read();
+  if (!row) {
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    const jwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+    const pub = b64u(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey)));
+    await db.prepare("INSERT OR IGNORE INTO settings(key, value) VALUES('vapid', ?)").bind(JSON.stringify({ jwk, pub })).run();
+    row = await read();
+  }
+  const { jwk, pub } = JSON.parse(row.value);
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  return { key, pub };
+}
+
+function vapid(db) {
+  let pending = vapidKeys.get(db);
+  if (!pending) {
+    pending = loadVapid(db).catch((error) => {
+      vapidKeys.delete(db);
+      throw error;
+    });
+    vapidKeys.set(db, pending);
+  }
+  return pending;
+}
+
+async function vapidAuth(keys, endpoint) {
+  const part = (value) => b64u(utf8(JSON.stringify(value)));
+  const claims = { aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: PUSH_CONTACT };
+  const unsigned = `${part({ typ: 'JWT', alg: 'ES256' })}.${part(claims)}`;
+  const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keys.key, utf8(unsigned));
+  return `vapid t=${unsigned}.${b64u(new Uint8Array(signature))}, k=${keys.pub}`;
+}
+
+async function hmac(key, data) {
+  const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, data));
+}
+
+// Message encryption for Web Push (RFC 8291, aes128gcm). Tests may fix the salt and sender key.
+export async function encryptPush(subscription, payload, { salt = crypto.getRandomValues(new Uint8Array(16)), local } = {}) {
+  const uaPublic = fromB64u(subscription.p256dh);
+  const authSecret = fromB64u(subscription.auth);
+  local ??= await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', local.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, local.privateKey, 256));
+  const prkKey = await hmac(authSecret, shared);
+  const ikm = await hmac(prkKey, concat(utf8('WebPush: info\0'), uaPublic, asPublic, [1]));
+  const prk = await hmac(salt, ikm);
+  const cek = (await hmac(prk, utf8('Content-Encoding: aes128gcm\0\x01'))).slice(0, 16);
+  const nonce = (await hmac(prk, utf8('Content-Encoding: nonce\0\x01'))).slice(0, 12);
+  const aes = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aes, concat(payload, [2])));
+  return concat(salt, [0, 0, 16, 0], [asPublic.length], asPublic, sealed);
+}
+
+function rupees(n) {
+  return '₹' + (n < 1000 ? String(n) : `${Math.floor(n / 1000)},${String(n % 1000).padStart(3, '0')}`);
+}
+
+function alertMessage(job, subscriber, today) {
+  const l = Math.max(0, LANGS.indexOf(subscriber.lang));
+  const pick = (...words) => words[l];
+  const km = distanceKm(subscriber.lat, subscriber.lon, job.lat, job.lon);
+  const n = job.people;
+  const parts = [
+    WORK_TEXT[job.work][l],
+    pick(`${n} మంది`, `${n} ${n === 1 ? 'व्यक्ति' : 'लोग'}`, `${n} ${n === 1 ? 'person' : 'people'}`),
+    pick(`రోజుకు ${rupees(job.pay)}`, `${rupees(job.pay)} प्रतिदिन`, `${rupees(job.pay)} a day`),
+    ...(job.days > 1 ? [pick(`${job.days} రోజులు`, `${job.days} दिन`, `${job.days} days`)] : []),
+    job.day === today ? pick('ఈ రోజు', 'आज', 'Today') : pick('రేపు', 'कल', 'Tomorrow'),
+    `${km < 1 ? '< 1' : Math.round(km)} ${pick('కి.మీ.', 'कि.मी.', 'km')}`,
+  ];
+  return { title: pick('దగ్గరలో కొత్త పని', 'पास में नया काम', 'New work near you'), body: parts.join(' · '), job: job.id, lang: LANGS[l] };
+}
+
+async function notifyNearby(db, job, today, quiet) {
+  try {
+    const skip = typeof quiet === 'string' && quiet ? await sha256(pushEndpoint(quiet) || quiet) : '';
+    const { results } = await db
+      .prepare(
+        `SELECT id, endpoint, p256dh, auth, lat, lon, lang FROM alerts
+         WHERE until >= ? AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? AND id <> ? LIMIT 1000`,
+      )
+      .bind(today, ...box(job.lat, job.lon, ALERT_KM), skip)
+      .all();
+    const near = results
+      .map((sub) => ({ ...sub, km: distanceKm(job.lat, job.lon, sub.lat, sub.lon) }))
+      .filter((sub) => sub.km <= ALERT_KM)
+      .sort((a, b) => a.km - b.km)
+      .slice(0, MAX_ALERTS_PER_JOB);
+    if (!near.length) return 0;
+    const keys = await vapid(db);
+    const gone = [];
+    let sent = 0;
+    await Promise.all(near.map(async (sub) => {
+      try {
+        const body = await encryptPush(sub, utf8(JSON.stringify(alertMessage(job, sub, today))));
+        const response = await fetch(sub.endpoint, {
+          method: 'POST',
+          headers: {
+            authorization: await vapidAuth(keys, sub.endpoint),
+            'content-encoding': 'aes128gcm',
+            'content-type': 'application/octet-stream',
+            ttl: String(PUSH_TTL_S),
+            urgency: 'high',
+          },
+          body,
+          signal: AbortSignal.timeout(8000),
+        });
+        if (response.status === 404 || response.status === 410) gone.push(sub.id);
+        else if (response.ok) sent++;
+        else console.warn('Push refused', response.status, new URL(sub.endpoint).hostname);
+      } catch (error) {
+        console.warn('Push failed', String(error));
+      }
+    }));
+    if (gone.length) await db.batch(gone.map((id) => db.prepare('DELETE FROM alerts WHERE id = ?').bind(id)));
+    return sent;
+  } catch (error) {
+    console.error('Alerts failed', error);
+    return 0;
+  }
+}
+
+export async function handle(request, env, now = Date.now(), waitUntil = () => {}) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '');
   try {
     if (path === '/api/config') {
       if (request.method !== 'GET') throw new Problem(405, 'method');
-      return json({ help: normalizePhone(env.HELP_PHONE) });
+      let push = '';
+      if (env.DB) {
+        try {
+          await setup(env.DB);
+          push = (await vapid(env.DB)).pub;
+        } catch (error) {
+          console.error('Alerts unavailable', error);
+        }
+      }
+      return json({ help: normalizePhone(env.HELP_PHONE), push });
     }
     if (!env.DB) throw new Problem(503, 'setup');
     const db = env.DB;
@@ -458,7 +752,7 @@ export async function handle(request, env, now = Date.now()) {
     }
     if (path === '/api/jobs') {
       if (request.method === 'GET') return await listJobs(db, url, today, tomorrow);
-      if (request.method === 'POST') return await postJob(db, request, env, today, tomorrow, now);
+      if (request.method === 'POST') return await postJob(db, request, today, tomorrow, now, waitUntil);
       throw new Problem(405, 'method');
     }
     if (path === '/api/place') {
@@ -467,21 +761,30 @@ export async function handle(request, env, now = Date.now()) {
     }
     if (path === '/api/mine') {
       if (request.method !== 'POST') throw new Problem(405, 'method');
-      return await mine(db, request, env, today);
+      return await mine(db, request, today);
+    }
+    if (path === '/api/alerts' || path === '/api/alerts/off') {
+      if (request.method !== 'POST') throw new Problem(405, 'method');
+      return path === '/api/alerts' ? await saveAlert(db, request, today, now) : await stopAlert(db, request);
+    }
+    const single = path.match(/^\/api\/jobs\/([\w-]{6,40})$/);
+    if (single) {
+      if (request.method !== 'GET') throw new Problem(405, 'method');
+      return await getJob(db, single[1], today);
     }
     const match = path.match(/^\/api\/jobs\/([\w-]{6,40})\/(call|accept|receipt|report|close)$/);
     if (match) {
       if (request.method !== 'POST') throw new Problem(405, 'method');
       const [, id, action] = match;
-      if (action === 'call') return await callJob(db, request, env, id, today);
-      if (action === 'accept') return await acceptJob(db, request, env, id, today);
-      if (action === 'receipt') return await readReceipt(db, request, env, id, today);
+      if (action === 'call') return await callJob(db, id, today);
+      if (action === 'accept') return await acceptJob(db, request, id, today);
+      if (action === 'receipt') return await readReceipt(db, request, id, today);
       if (action === 'report') return await reportJob(db, request, env, id, today);
       return await closeJob(db, request, id);
     }
     throw new Problem(404, 'notfound');
   } catch (error) {
-    if (error instanceof Problem) return json({ error: error.message }, error.status);
+    if (error instanceof Problem) return json({ error: error.message, ...error.extra }, error.status);
     console.error('API failure', error);
     return json({ error: 'oops' }, 500);
   }

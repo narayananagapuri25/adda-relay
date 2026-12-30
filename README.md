@@ -25,13 +25,16 @@ leave a pending search; a late result won't pull you back. Wait for confirmation
 when sending, accepting, closing or reporting work.
 
 **Post work** — pick the work picture → how many people → daily pay per
-person → today or tomorrow → choose the work place → check the saved
-mobile and other details → send. Pick a suggested rate or tap the pencil **Enter amount** to enter
-₹1–₹99,999 in whole rupees. On the review screen, **Change** returns to work
-type. **Edit pay** changes only the rate and recalculates the total before
-sending. **My posted work** shows how many workers have
-accepted. Tap a shared name to call that person, **Refresh** for an update,
-or **Enough people** to close early.
+person → today or tomorrow → how many days (1–30, using − and + or by typing) →
+choose the work place → check the saved mobile and other details → send. Pick a
+suggested rate or tap the pencil **Enter amount** to enter
+₹1–₹99,999 in whole rupees. The review screen shows the dates and the total
+(pay × people × days). **Change** returns to work type, **Days** changes only the
+number of days and **Edit pay** changes only the rate. After sending, tap
+**WhatsApp** to share the work. **My posted work** shows how many workers have
+accepted. Tap a shared name to call that person; a name that took several places
+shows how many people are coming. Tap **Refresh** for an update, **WhatsApp** to
+share again, or **Enough people** to close early.
 
 **Choosing a place** — like other map apps, there are three ways: tap the pin to
 use the phone's location, type an area, village or landmark and pick a result, or
@@ -47,25 +50,58 @@ shows work within 25 km of that place, nearest first, today before tomorrow;
 marked **This is your post**, with **My posted work** instead of Call and Accept. Each card can be read
 aloud. **Call** contacts the employer but does not reserve work. Agree on pay, hours
 and the location first. Tap **Accept work**, check the name and mobile shown and tap
-**Share & accept** to send them to this employer and take one place. **My accepted
-work** on this browser keeps the work, pay, day and map.
+**Share & accept** to send them to this employer and take a place. When more than one
+place is left, a − and + counter asks *how many people are coming, including you?*,
+so one person, such as a mestri, can accept for a group under one name and number. If
+fewer places are left by then, the app says so and offers the number still free.
+**My accepted work** on this browser keeps the work, pay, dates, number of people and map.
+**WhatsApp** on a card shares the work with a link that opens it directly.
+**Tell me about new work here** turns on alerts for that place (see below).
 
 **Pay** — the employer pays the worker directly. After receiving the wage, the
 worker taps **I got paid** on that job. Tap **Undo** to correct a mistake. This
-checkmark stays in the worker's browser until the work day ends (India time).
+checkmark stays in the worker's browser until the last work day ends (India time).
 It does not transfer money, verify payment or send anything to the employer.
 
-For a two-person job, the first acceptance leaves one place for other workers.
-The last acceptance closes the job and clears the employer's number in the same
+For a three-person job, a mestri can take two places and leave one for other
+workers. An acceptance that does not fit the places left is refused as a whole,
+never split. The last acceptance closes the job and clears the employer's number in the same
 D1 transaction. New searches exclude it immediately. Open job cards refresh every
 15 seconds while visible and when the worker returns. A stale card cannot book a
 filled job. The posting device saves a private management key before publishing.
 Workers save a different random key per job before accepting. If the response is
 lost, a receipt lookup can recover the job without sharing contact details again.
-The same number cannot take two places on the same job or accept its own post.
-Numbers are self-declared: the app cannot prove identity or that a call connected.
+The same number can accept a job only once (for one or more places) and cannot
+accept its own post. Numbers are self-declared: the app cannot prove identity or
+that a call connected.
 
-Work types: painting, cleaning, moving things, building helper.
+Work is listed for today and tomorrow. Multi-day work stays in **My posted work**
+and **My accepted work** until its last day, but is no longer offered to new workers
+once its first day has passed.
+
+Work types: daily labour, building helper, mason, painting, farm work, loading &
+moving, cleaning, house help, repair work.
+
+## Sharing, poster and alerts
+
+* **WhatsApp** — on the start screen it shares the app; on a job card, after posting
+  and in **My posted work** it shares that job as text with a `/?job=` link. The link
+  opens the job directly, or says it is already filled. Sharing opens WhatsApp with the
+  message ready; nothing is sent until you press send.
+* **Poster** — the start screen's **Poster** button makes a printable sign for an adda:
+  an optional adda name, a QR code for the site, three picture steps and the
+  *never pay anyone* warning in Telugu, Hindi and English. The QR code is drawn in the
+  browser (byte mode, error correction level Q), so printing needs no other service.
+* **New-work alerts** — on the results or no-work screen, **Tell me about new work
+  here** asks the browser for notification permission. When someone posts work within
+  25 km of that place, the phone gets a notification in its chosen language, and
+  tapping it opens the job. Alerts are standard web push: no account or app store,
+  and no phone number is linked. The server keeps the browser's push address, the
+  language and the place rounded to about 1 km (0.01°). The start screen shows the
+  alert place with **Turn off**. Alerts are renewed once a day while the app is used and
+  deleted 30 days after the last renewal, when turned off, or when the push service
+  reports the browser gone. Each job alerts at most the 40 nearest browsers. On
+  iPhone, web push works only after **Add to Home Screen** (iOS 16.4 or later).
 
 ## Installing and returning
 
@@ -94,21 +130,24 @@ those on iPhone, use separate storage. Use the same installation for ongoing wor
   is not forwarded. Map images load directly from `tile.openstreetmap.org`.
   The last 3 places you confirm are kept only in this browser.
 * A poster's number is shown to anyone who taps **Call** and is erased when the
-  job fills, closes or is removed. A worker's name and mobile are stored per job
+  job fills, closes or is removed, or after its first work day. A worker's name and mobile are stored per job
   only on confirmed acceptance. Only the matching private posting key can retrieve
   them through **My posted work**, including after the job fills. Never share
   this browser or its keys with anyone who should not have access.
 * The database stores hashes of job keys. A separate `acceptance_contacts` table
   is created automatically alongside existing reservations. Older acceptances
-  still count without a contact. Job and contact access ends at the end of the
-  work day (India time); the next POST deletes expired jobs, contacts,
-  reservations, reports and counters.
+  still count without a contact. Job and contact access ends when the last work
+  day ends (India time); the next POST deletes expired jobs, contacts,
+  reservations, reports, counters and alerts.
 * Reporting removes the job from your results until you reload the app.
-  Posts reported by 3 different people are hidden for everyone.
-* Abuse limits per network per day: 5 posts, 40 calls, 20 acceptance attempts,
-  40 receipt lookups, 60 management requests, 10 reports, 300 place lookups; at most 3 open posts
-  per phone number. Limits use a one-way daily hash of the network address, deleted the
-  next day.
+  Posts with 3 reports (each network counts once a day) are hidden for everyone.
+* There are no limits on posting, calling, accepting or sharing. Only place lookups
+  are limited, to 300 per network per day, because the free OpenStreetMap geocoders
+  ask for light use. That counter uses a one-way daily hash of the network address,
+  deleted the next day.
+* Alerts are sent with standard Web Push (VAPID, `aes128gcm` encryption) only to the
+  push services of Chrome/Android, Edge/Windows, Firefox and Apple. Messages contain
+  only the work type, people, pay, days, day, distance and job link.
 * Strict Content-Security-Policy, no third-party scripts, fonts, trackers or cookies.
   Map data © OpenStreetMap contributors (ODbL).
 
@@ -116,7 +155,10 @@ those on iPhone, use separate storage. Use the same installation for ongoing wor
 
 The app uses Cloudflare's free plan, subject to its request and database quotas:
 Pages serves the site, Pages Functions run the small API in [`src/api.js`](src/api.js),
-and D1 stores current jobs and their accepted contacts.
+and D1 stores current jobs, their accepted contacts and alert subscriptions. The
+push-signing (VAPID) key pair is created on first use and kept in D1's `settings`
+table, so alerts need no secret or extra setup. Deleting that row makes every
+existing alert stop working until the user turns it on again.
 
 1. Fork or push this repository to GitHub.
 2. Cloudflare dashboard → **Storage & databases → D1** → *Create* a database named
@@ -128,7 +170,8 @@ and D1 stores current jobs and their accepted contacts.
    variable name **`DB`**, database **`adda-relay`**.
 5. Optional **Settings → Variables and secrets**:
    * `HELP_PHONE` — a 10-digit Indian mobile number for the *Call a helper* button.
-   * `SALT` (secret) — any long random text, used for the daily abuse-limit hash.
+   * `SALT` (secret) — any long random text, used for the daily network hashes that
+     limit place lookups and count each report once.
 6. **Deployments → Retry deployment** so the binding takes effect. The site is live at
    `https://<project>.pages.dev`. Every push to `main` redeploys automatically.
 
@@ -147,11 +190,15 @@ npm test                        # API tests
 ```
 
 `npm run dev -- --memory` keeps the database in memory; set `HELP_PHONE` in the
-environment to try the help call button.
+environment to try the help call button. On a network that inspects HTTPS, start
+the server with `NODE_OPTIONS=--use-system-ca` so place search and push alerts can
+reach the internet.
 
 Optional browser regression tests: with Playwright and its Chromium browser
 available, run `node --test tests/navigation.cjs` after building. They load the
-built page with simulated responses, without contacting production.
+built page with simulated responses, without contacting production, and cover
+navigation, posting multi-day work, a group acceptance that has to take fewer
+places, shared job links and the poster.
 
 Edit the page in [`src/index.html`](src/index.html) and the service worker in
 [`src/sw.js`](src/sw.js), then run the build. Never edit the generated files in
@@ -162,7 +209,7 @@ inline script and style.
 
 All spoken prompts are listed in [`tools/speech.json`](tools/speech.json) as
 `key: [Telugu, Hindi, English]`. They were generated offline once and are committed as
-small `.voice` files (12 kHz, 8-bit log-companded mono, about 10 MB in total), so the
+small `.voice` files (12 kHz, 8-bit log-companded mono, about 16 MB in total), so the
 site needs no speech service and no build step. Suggested rates have full recordings;
 other amounts are announced in rupees, digit by digit, in the selected language.
 

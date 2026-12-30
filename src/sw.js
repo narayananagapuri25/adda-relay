@@ -41,12 +41,53 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response.ok && response.type === 'basic') {
+        if (response.ok && response.type === 'basic' && !url.search) {
           const copy = response.clone();
           caches.open(PAGES).then((cache) => cache.put(request, copy));
         }
         return response;
       })
       .catch(async () => (await caches.match(request, { ignoreSearch: true })) || (request.mode === 'navigate' && (await caches.match('/'))) || Response.error()),
+  );
+});
+
+// New-work alerts. The server sends {title, body, job, lang}; tapping opens that job.
+const JOB_ID = /^[\w-]{6,40}$/;
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data?.json() || {};
+  } catch {
+    data = {};
+  }
+  const job = typeof data.job === 'string' && JOB_ID.test(data.job) ? data.job : '';
+  const title = typeof data.title === 'string' && data.title ? data.title.slice(0, 80) : 'Adda Relay';
+  const body = typeof data.body === 'string' ? data.body.slice(0, 200) : '';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      lang: ['te', 'hi', 'en'].includes(data.lang) ? data.lang : 'en',
+      icon: '/icon-192.png',
+      tag: job || 'adda-relay',
+      data: { job, url: job ? '/?job=' + job : '/' },
+    }),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const { job = '', url = '/' } = event.notification.data || {};
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const open = windows.find((client) => new URL(client.url).origin === location.origin);
+      if (!open) return self.clients.openWindow(url);
+      try {
+        await open.focus();
+      } catch {
+        // Focus may be refused; the message still opens the job.
+      }
+      if (job) open.postMessage({ job });
+    })(),
   );
 });

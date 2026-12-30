@@ -1,13 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, istDay, normalizePhone, LIMITS } from '../src/api.js';
+import { handle, istDay, normalizePhone, encryptPush, LIMITS, MAX_MINE } from '../src/api.js';
 import { LocalD1 } from '../tools/d1-sqlite.mjs';
 
 const NOW = Date.UTC(2026, 5, 10, 2, 0); // 07:30 IST on 10 June 2026
+const DAY = 86400000;
 const HYD = { lat: 17.4849, lon: 78.4138 };
 
 function setup() {
   const env = { DB: new LocalD1(), SALT: 'test' };
+  const waits = [];
   const call = async (method, path, body, { ip = '10.0.0.1', now = NOW, origin } = {}) => {
     const headers = { 'cf-connecting-ip': ip };
     if (origin) headers.origin = origin;
@@ -17,10 +19,11 @@ function setup() {
       headers,
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
     });
-    const response = await handle(request, env, now);
+    const response = await handle(request, env, now, (promise) => waits.push(promise));
     return { status: response.status, body: await response.json(), headers: response.headers };
   };
-  return { env, call };
+  const settle = () => Promise.all(waits.splice(0));
+  return { env, call, settle };
 }
 
 const job = (extra = {}) => ({
@@ -53,7 +56,7 @@ test('employer posts and a nearby worker sees the job without the phone number',
   assert.equal(near.status, 200);
   assert.equal(near.headers.get('cache-control'), 'no-store');
   assert.deepEqual(near.body.jobs, [
-    { id: posted.body.id, work: 'paint', people: 3, pay: 900, lat: 17.485, lon: 78.414, when: 'today', km: 1.8 },
+    { id: posted.body.id, work: 'paint', people: 3, pay: 900, days: 1, lat: 17.485, lon: 78.414, when: 'today', km: 1.8 },
   ]);
   assert.ok(!JSON.stringify(near.body).includes('9876543210'));
   assert.deepEqual((await call('GET', '/api/jobs?lat=17.49&lon=78.42&work=clean')).body.jobs, []);
@@ -108,7 +111,7 @@ test('calling reveals the number and counts calls until the employer closes the 
   assert.deepEqual([gone.status, gone.body], [410, { error: 'gone' }]);
   assert.deepEqual((await call('GET', `/api/jobs?lat=${HYD.lat}&lon=${HYD.lon}`)).body.jobs, []);
   const mine = await call('POST', '/api/mine', { items: [posted, { id: 'missing1', token: 'x' }] });
-  assert.deepEqual(mine.body.jobs, [{ id: posted.id, work: 'paint', people: 3, accepted: 0, pay: 900, calls: 1, status: 'filled', when: 'today', contacts: [] }]);
+  assert.deepEqual(mine.body.jobs, [{ id: posted.id, work: 'paint', people: 3, accepted: 0, pay: 900, day: '2026-06-10', days: 1, calls: 1, status: 'filled', when: 'today', contacts: [] }]);
 });
 
 test('accepting requires a name, mobile, agreement and explicit sharing consent before any place is saved', async () => {
@@ -144,7 +147,7 @@ test('only the correct post key gets contacts; receipt recovery, retries and exp
   const owner = await mine([post]);
   assert.equal(owner.headers.get('cache-control'), 'no-store');
   assert.equal(owner.body.jobs[0].accepted, 1);
-  assert.deepEqual(owner.body.jobs[0].contacts, [{ name: 'रानी देवी', phone: '8000000001' }]);
+  assert.deepEqual(owner.body.jobs[0].contacts, [{ name: 'रानी देवी', phone: '8000000001', places: 1 }]);
   assert.deepEqual((await mine([{ id: post.id, token: other.token }, { id: post.id, token: worker }])).body.jobs, []);
   assert.deepEqual((await mine([other])).body.jobs[0].contacts, []);
   const near = await call('GET', '/api/jobs?lat=17.49&lon=78.42');
@@ -154,7 +157,7 @@ test('only the correct post key gets contacts; receipt recovery, retries and exp
   await call('POST', `${path}/close`, { token: post.token });
   const receipt = await call('POST', `${path}/receipt`, { worker });
   assert.equal(receipt.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(receipt.body, { day: istDay(NOW), work: 'paint', pay: 900, lat: 17.485, lon: 78.414 });
+  assert.deepEqual(receipt.body, { day: istDay(NOW), days: 1, work: 'paint', pay: 900, lat: 17.485, lon: 78.414, places: 1 });
   assert.deepEqual((await mine([post])).body.jobs[0].contacts, owner.body.jobs[0].contacts);
   const tomorrow = { now: NOW + 86400000 };
   assert.deepEqual((await mine([post], tomorrow)).body.jobs, []);
@@ -175,7 +178,7 @@ test('upgrading the existing reservation schema keeps old places without inventi
   assert.equal((await call('POST', path, claim({ name: "A. O'Neil", phone: '8000000002' }))).status, 200);
   const [saved] = (await call('POST', '/api/mine', { items: [post] })).body.jobs;
   assert.equal(saved.accepted, 2);
-  assert.deepEqual(saved.contacts, [{ name: "A. O'Neil", phone: '8000000002' }]);
+  assert.deepEqual(saved.contacts, [{ name: "A. O'Neil", phone: '8000000002', places: 1 }]);
 });
 
 test('only one worker can take the last place, and a retry never takes another', async () => {
@@ -188,7 +191,7 @@ test('only one worker can take the last place, and a retry never takes another',
   const first = claim();
   const receipt = await accept(first);
   assert.equal(receipt.status, 200);
-  assert.deepEqual(receipt.body, { ok: true, day: '2026-06-10' });
+  assert.deepEqual(receipt.body, { ok: true, day: '2026-06-10', days: 1, places: 1 });
   assert.equal((await accept(first, { ip: '10.0.0.2' })).status, 200);
   assert.equal((await near())[0].people, 1);
   assert.equal((await mine()).accepted, 1);
@@ -251,6 +254,10 @@ test('rejects bad input, cross-site posts and missing consent', async () => {
   const cases = [
     [job({ work: 'cook' }), 'bad'],
     [job({ people: 7 }), 'bad'],
+    [job({ days: 0 }), 'bad'],
+    [job({ days: 31 }), 'bad'],
+    [job({ days: 1.5 }), 'bad'],
+    [job({ days: '2' }), 'bad'],
     [job({ when: 'yesterday' }), 'bad'],
     [job({ lang: 'fr' }), 'bad'],
     [job({ consent: false }), 'consent'],
@@ -270,21 +277,126 @@ test('rejects bad input, cross-site posts and missing consent', async () => {
   assert.equal((await call('GET', '/api/nothing')).status, 404);
 });
 
-test('limits posts per visitor and open jobs per phone', async () => {
+test('posts, calls and accepts have no per-visitor or per-phone limits, and My posts covers 50 posts', async () => {
   const { call } = setup();
-  for (let i = 0; i < 3; i++) assert.equal((await call('POST', '/api/jobs', job())).status, 201);
-  assert.deepEqual((await call('POST', '/api/jobs', job())).body, { error: 'limit' }, 'fourth open job for one phone');
-  assert.equal((await call('POST', '/api/jobs', job({ phone: '8123456789' }))).status, 201);
-  assert.deepEqual((await call('POST', '/api/jobs', job({ phone: '7123456789' }))).body, { error: 'limit' }, 'sixth post today');
-  assert.equal((await call('POST', '/api/jobs', job({ phone: '7123456789' }), { ip: '10.9.9.9' })).status, 201);
-  assert.equal((await call('POST', '/api/jobs', job({ phone: '7123456789' }), { now: NOW + 86400000 })).status, 201, 'new day');
+  const posts = [];
+  for (let i = 0; i < MAX_MINE; i++) {
+    const post = await call('POST', '/api/jobs', job({ id: crypto.randomUUID(), token: crypto.randomUUID(), people: 10 }));
+    assert.equal(post.status, 201, `post ${i + 1}`);
+    posts.push(post.body);
+  }
+  for (let i = 0; i < 60; i++) assert.equal((await call('POST', `/api/jobs/${posts[0].id}/call`)).status, 200);
+  for (let i = 0; i < 10; i++) {
+    assert.equal((await call('POST', `/api/jobs/${posts[i % 5].id}/accept`, claim({ phone: `80000000${10 + i}` }))).status, 200);
+  }
+  const mine = await call('POST', '/api/mine', { items: posts });
+  assert.equal(mine.status, 200);
+  assert.deepEqual(mine.body.jobs.map((j) => j.id), posts.map((p) => p.id));
+  assert.equal(mine.body.jobs[0].calls, 60);
+  assert.deepEqual(mine.body.jobs.slice(0, 6).map((j) => j.contacts.length), [2, 2, 2, 2, 2, 0]);
+  assert.equal((await call('POST', '/api/mine', { items: [...posts, posts[0]] })).status, 400, 'more than 50');
+});
+
+test('work can run for several days: listed only before it starts, kept for its workers until it ends', async () => {
+  const { call, env } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job({ days: 3, when: 'tomorrow' }));
+  const later = (n) => ({ now: NOW + n * DAY });
+  const list = async (options) => (await call('GET', '/api/jobs?lat=17.49&lon=78.42', undefined, options)).body.jobs;
+  const mine = async (options) => (await call('POST', '/api/mine', { items: [post] }, options)).body.jobs;
+  assert.deepEqual((await list()).map((j) => [j.days, j.when]), [[3, 'tomorrow']]);
+  const worker = claim();
+  assert.deepEqual((await call('POST', `/api/jobs/${post.id}/accept`, worker)).body, { ok: true, day: '2026-06-11', days: 3, places: 1 });
+  assert.equal((await env.DB.prepare('SELECT end_day FROM jobs').first()).end_day, '2026-06-13');
+
+  assert.deepEqual((await list(later(1))).map((j) => j.when), ['today']);
+  assert.equal((await call('POST', `/api/jobs/${post.id}/call`, undefined, later(1))).status, 200);
+  for (const n of [2, 3]) {
+    assert.deepEqual(await list(later(n)), [], `day ${n}: started work is not offered`);
+    assert.equal((await call('GET', `/api/jobs/${post.id}`, undefined, later(n))).status, 410);
+    assert.equal((await call('POST', `/api/jobs/${post.id}/call`, undefined, later(n))).status, 410);
+    assert.equal((await call('POST', `/api/jobs/${post.id}/accept`, claim({ phone: '8000000009' }), later(n))).status, 410);
+    const receipt = await call('POST', `/api/jobs/${post.id}/receipt`, { worker: worker.worker }, later(n));
+    assert.deepEqual([receipt.status, receipt.body.day, receipt.body.days], [200, '2026-06-11', 3]);
+    const [own] = await mine(later(n));
+    assert.deepEqual([own.when, own.day, own.days, own.contacts.length], ['ongoing', '2026-06-11', 3, 1]);
+  }
+  assert.equal((await env.DB.prepare('SELECT phone FROM jobs').first()).phone, '', 'employer number dropped once work starts');
+  assert.equal((await call('POST', `/api/jobs/${post.id}/receipt`, { worker: worker.worker }, later(4))).status, 404);
+  assert.deepEqual(await mine(later(4)), []);
+  for (const table of ['jobs', 'acceptances', 'acceptance_contacts']) {
+    assert.equal((await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first()).n, 0, table);
+  }
+});
+
+test('a group leader can take several places at once, but never more than are left', async () => {
+  const { call } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job({ people: 5 }));
+  const accept = (extra) => call('POST', `/api/jobs/${post.id}/accept`, claim(extra));
+  for (const places of [0, 11, 1.5, '2']) assert.equal((await accept({ places })).status, 400, String(places));
+  const leader = claim({ places: 3 });
+  assert.deepEqual((await call('POST', `/api/jobs/${post.id}/accept`, leader)).body, { ok: true, day: '2026-06-10', days: 1, places: 3 });
+  assert.deepEqual((await call('POST', `/api/jobs/${post.id}/accept`, { ...leader, places: 1 })).body.places, 3, 'retry keeps the group');
+  assert.equal((await call('GET', '/api/jobs?lat=17.49&lon=78.42')).body.jobs[0].people, 2);
+  const tooMany = await accept({ phone: '8000000002', places: 3 });
+  assert.deepEqual([tooMany.status, tooMany.body], [409, { error: 'fewer', left: 2 }]);
+  assert.equal((await accept({ phone: '8000000002', places: 2 })).status, 200);
+  assert.deepEqual((await call('GET', '/api/jobs?lat=17.49&lon=78.42')).body.jobs, []);
+  assert.equal((await accept({ phone: '8000000003' })).status, 410);
+  const [own] = (await call('POST', '/api/mine', { items: [post] })).body.jobs;
+  assert.deepEqual([own.accepted, own.status], [5, 'filled']);
+  assert.deepEqual(own.contacts.map((c) => c.places), [3, 2]);
+});
+
+test('a shared link opens one job while places are left', async () => {
+  const { call } = setup();
+  const { body: post } = await call('POST', '/api/jobs', job({ people: 1, days: 2 }));
+  const one = await call('GET', `/api/jobs/${post.id}`);
+  assert.equal(one.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(one.body, { job: { id: post.id, work: 'paint', people: 1, pay: 900, days: 2, lat: 17.485, lon: 78.414, when: 'today' } });
+  assert.ok(!JSON.stringify(one.body).includes(job().phone));
+  assert.equal((await call('POST', `/api/jobs/${post.id}`, {})).status, 405);
+  assert.equal((await call('GET', '/api/jobs/x')).status, 404);
+  assert.equal((await call('GET', '/api/jobs/nosuchjob')).status, 410);
+  await call('POST', `/api/jobs/${post.id}/accept`, claim());
+  assert.deepEqual((await call('GET', `/api/jobs/${post.id}`)).body, { error: 'gone' });
+});
+
+test('databases from the previous release gain days and group places without losing work', async () => {
+  const { call, env } = setup();
+  const token = crypto.randomUUID();
+  const hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))).toString('hex');
+  env.DB.db.exec(`CREATE TABLE jobs(
+    id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, work TEXT NOT NULL, people INTEGER NOT NULL,
+    pay INTEGER NOT NULL, day TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, phone TEXT NOT NULL,
+    lang TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, reports INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL);
+    CREATE TABLE acceptances(job_id TEXT NOT NULL, worker TEXT NOT NULL, PRIMARY KEY(job_id, worker));
+    INSERT INTO jobs(id, token_hash, work, people, pay, day, lat, lon, phone, lang, created_at)
+      VALUES('oldjob01', '${hash}', 'paint', 2, 800, '2026-06-10', 17.485, 78.414, '9876543210', 'te', 0);
+    INSERT INTO acceptances VALUES('oldjob01', 'old-worker');`);
+  const near = await call('GET', '/api/jobs?lat=17.49&lon=78.42');
+  assert.deepEqual(near.body.jobs.map((j) => [j.id, j.people, j.days]), [['oldjob01', 1, 1]]);
+  const row = await env.DB.prepare("SELECT days, end_day FROM jobs WHERE id = 'oldjob01'").first();
+  assert.deepEqual(row, { days: 1, end_day: '2026-06-10' });
+  assert.equal((await call('POST', '/api/jobs/oldjob01/accept', claim({ places: 2 }))).body.error, 'fewer');
+  assert.equal((await call('POST', '/api/jobs/oldjob01/accept', claim())).status, 200);
+  env.DB = Object.create(env.DB);
+  const [own] = (await call('POST', '/api/mine', { items: [{ id: 'oldjob01', token }] })).body.jobs;
+  assert.deepEqual([own.accepted, own.status, own.days, own.contacts.length], [2, 'filled', 1, 1]);
 });
 
 test('reports config and survives a missing database binding', async () => {
   const { call, env } = setup();
   env.HELP_PHONE = '+91 98480 22338';
-  assert.deepEqual((await call('GET', '/api/config')).body, { help: '9848022338' });
+  const config = (await call('GET', '/api/config')).body;
+  assert.equal(config.help, '9848022338');
+  const key = Buffer.from(config.push, 'base64url');
+  assert.deepEqual([key.length, key[0]], [65, 4], 'uncompressed P-256 public key');
+  assert.equal((await call('GET', '/api/config')).body.push, config.push, 'kept in the database');
+  env.DB = Object.create(env.DB);
+  assert.equal((await call('GET', '/api/config')).body.push, config.push, 'same key after a restart');
   delete env.DB;
+  assert.deepEqual((await call('GET', '/api/config')).body, { help: '9848022338', push: '' });
   assert.deepEqual((await call('GET', '/api/jobs?lat=17&lon=78')).body, { error: 'setup' });
 });
 
@@ -356,4 +468,128 @@ test('the OpenStreetMap geocoder keeps Indian places and falls back from Photon 
   const reverse = await call('GET', '/api/place?lat=17.4058&lon=78.5591');
   assert.deepEqual(reverse.body.places, [{ name: 'Uppal', area: 'Hyderabad', lat: 17.4058, lon: 78.5591 }]);
   assert.match(urls.at(-1), /^https:\/\/nominatim\.openstreetmap\.org\/reverse\?/);
+});
+
+async function pushReceiver() {
+  const keys = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const auth = crypto.getRandomValues(new Uint8Array(16));
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', keys.publicKey));
+  const b64 = (bytes) => Buffer.from(bytes).toString('base64url');
+  const hmac = async (key, data) => new Uint8Array(await crypto.subtle.sign('HMAC',
+    await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), data));
+  const text = (s) => new TextEncoder().encode(s);
+  // Decrypts an aes128gcm Web Push body the way a browser does (RFC 8188 header, RFC 8291 keys).
+  async function open(body) {
+    const salt = body.slice(0, 16);
+    assert.equal(new DataView(body.buffer, body.byteOffset).getUint32(16), 4096);
+    const sender = body.slice(21, 21 + body[20]);
+    const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH',
+      public: await crypto.subtle.importKey('raw', sender, { name: 'ECDH', namedCurve: 'P-256' }, false, []) }, keys.privateKey, 256));
+    const ikm = await hmac(await hmac(auth, shared), new Uint8Array([...text('WebPush: info\0'), ...raw, ...sender, 1]));
+    const prk = await hmac(salt, ikm);
+    const cek = (await hmac(prk, text('Content-Encoding: aes128gcm\0\x01'))).slice(0, 16);
+    const iv = (await hmac(prk, text('Content-Encoding: nonce\0\x01'))).slice(0, 12);
+    const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv },
+      await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['decrypt']), body.slice(21 + body[20])));
+    assert.equal(plain.at(-1), 2, 'last-record delimiter');
+    return JSON.parse(new TextDecoder().decode(plain.slice(0, -1)));
+  }
+  return { keys: { p256dh: b64(raw), auth: b64(auth) }, open };
+}
+
+test('work alerts reach nearby subscribers only, encrypted and signed, and dead subscriptions are dropped', async (t) => {
+  const { call, env, settle } = setup();
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const sent = [];
+  const replies = new Map();
+  globalThis.fetch = async (url, init) => {
+    sent.push({ url: String(url), init });
+    return new Response(null, { status: replies.get(String(url)) ?? 201 });
+  };
+  const near = await pushReceiver();
+  const far = await pushReceiver();
+  const poster = await pushReceiver();
+  const endpoint = (name) => `https://fcm.googleapis.com/fcm/send/${name}`;
+  const subscribe = (receiver, name, extra = {}) =>
+    call('POST', '/api/alerts', { endpoint: endpoint(name), keys: receiver.keys, lat: 17.51, lon: 78.42, lang: 'te', ...extra });
+
+  for (const [extra, error] of [
+    [{ endpoint: 'http://fcm.googleapis.com/fcm/send/a' }, 'bad'],
+    [{ endpoint: 'https://fcm.googleapis.com.evil.example/a' }, 'bad'],
+    [{ endpoint: 'https://evilfcm.googleapis.com/a' }, 'bad'],
+    [{ endpoint: 'https://fcm.googleapis.com:8443/a' }, 'bad'],
+    [{ endpoint: 'https://localhost/a' }, 'bad'],
+    [{ keys: { ...near.keys, auth: 'AAAA' } }, 'bad'],
+    [{ keys: { ...near.keys, p256dh: Buffer.alloc(65, 4).toString('base64url') } }, 'bad'],
+    [{ lang: 'fr' }, 'bad'],
+    [{ lat: 51.5, lon: -0.12 }, 'where'],
+  ]) {
+    const refused = await subscribe(near, 'x', extra);
+    assert.deepEqual([refused.status, refused.body], [400, { error }], JSON.stringify(extra));
+  }
+  for (const host of ['updates.push.services.mozilla.com', 'wns2-pn1p.notify.windows.com', 'web.push.apple.com']) {
+    assert.equal((await subscribe(near, 'x', { endpoint: `https://${host}/x` })).status, 200, host);
+    assert.equal((await call('POST', '/api/alerts/off', { endpoint: `https://${host}/x` })).status, 200);
+  }
+  assert.deepEqual((await subscribe(near, 'near')).body, { ok: true, until: '2026-07-10' });
+  assert.equal((await subscribe(far, 'far', { lat: 18.0, lon: 78.42 })).status, 200, 'about 57 km away');
+  assert.equal((await subscribe(poster, 'poster', { lang: 'en' })).status, 200);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM alerts').first()).n, 3);
+
+  const { body: post } = await call('POST', '/api/jobs', job({ days: 2, quiet: endpoint('poster') }));
+  await settle();
+  assert.deepEqual(sent.map((s) => s.url), [endpoint('near')]);
+  const [{ init }] = sent;
+  assert.equal(init.method, 'POST');
+  assert.equal(init.headers['content-encoding'], 'aes128gcm');
+  assert.equal(init.headers.ttl, '21600');
+  const message = await near.open(init.body);
+  assert.deepEqual(message, { title: 'దగ్గరలో కొత్త పని', body: 'పెయింటింగ్ · 3 మంది · రోజుకు ₹900 · 2 రోజులు · ఈ రోజు · 3 కి.మీ.', job: post.id, lang: 'te' });
+
+  const [, jwt, key] = init.headers.authorization.match(/^vapid t=([\w-]+\.[\w-]+\.[\w-]+), k=([\w-]+)$/);
+  assert.equal(key, (await call('GET', '/api/config')).body.push);
+  const [head, claims, signature] = jwt.split('.');
+  const publicKey = await crypto.subtle.importKey('raw', Buffer.from(key, 'base64url'), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, publicKey, Buffer.from(signature, 'base64url'), new TextEncoder().encode(`${head}.${claims}`)));
+  const payload = JSON.parse(Buffer.from(claims, 'base64url'));
+  assert.equal(payload.aud, 'https://fcm.googleapis.com');
+  assert.match(payload.sub, /^https:\/\//);
+  assert.ok(payload.exp > Date.now() / 1000 && payload.exp <= Date.now() / 1000 + 86400);
+
+  sent.length = 0;
+  replies.set(endpoint('near'), 410);
+  await call('POST', '/api/jobs', job({ work: 'farm', pay: 12500, when: 'tomorrow', people: 1, lang: 'hi' }));
+  await settle();
+  assert.deepEqual(sent.map((s) => s.url).sort(), [endpoint('near'), endpoint('poster')]);
+  const english = await poster.open(sent.find((s) => s.url === endpoint('poster')).init.body);
+  assert.equal(english.body, 'Farm work · 1 person · ₹12,500 a day · Tomorrow · 3 km');
+  const left = (await env.DB.prepare('SELECT endpoint FROM alerts ORDER BY endpoint').all()).results.map((r) => r.endpoint);
+  assert.deepEqual(left, [endpoint('far'), endpoint('poster')], 'gone subscription removed');
+
+  assert.deepEqual((await call('POST', '/api/alerts/off', { endpoint: endpoint('poster') })).body, { ok: true });
+  await call('POST', '/api/alerts/off', {}, { now: NOW + 31 * DAY });
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM alerts').first()).n, 0, 'expired after 30 days');
+});
+
+test('push encryption matches the RFC 8291 example byte for byte', async () => {
+  const b = (s) => Buffer.from(s, 'base64url');
+  const asPublic = b('BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8');
+  const jwk = { kty: 'EC', crv: 'P-256', d: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw',
+    x: asPublic.subarray(1, 33).toString('base64url'), y: asPublic.subarray(33).toString('base64url') };
+  const local = {
+    privateKey: await crypto.subtle.importKey('jwk', jwk, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']),
+    publicKey: await crypto.subtle.importKey('raw', asPublic, { name: 'ECDH', namedCurve: 'P-256' }, true, []),
+  };
+  const sealed = await encryptPush(
+    { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' },
+    new TextEncoder().encode('When I grow up, I want to be a watermelon'),
+    { salt: b('DGv6ra1nlYgDCS1FRnbzlw'), local },
+  );
+  const header = b('DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8');
+  const ciphertext = b('8pfeW0KbunFT06SuDKoJH9Ql87S1QUrdirN6GcG7sFz1y1sqLgVi1VhjVkHsUoEsbI_0LpXMuGvnzQ');
+  assert.deepEqual(Buffer.from(sealed), Buffer.concat([header, ciphertext]));
+  assert.equal(Buffer.from(sealed).toString('base64url'), 'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIg' +
+    'Dll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN',
+    'the encrypted message in RFC 8291 section 5');
 });
