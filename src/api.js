@@ -3,8 +3,9 @@ export const WORK = ['paint', 'clean', 'move', 'build'];
 export const PEOPLE = [1, 2, 3, 4, 5, 6, 8, 10];
 export const MAX_PAY = 99_999;
 export const LANGS = ['te', 'hi', 'en'];
-export const LIMITS = { post: 5, call: 40, accept: 20, receipt: 40, report: 10, mine: 60 };
-export const RADIUS_KM = 10;
+export const LIMITS = { post: 5, call: 40, accept: 20, receipt: 40, report: 10, mine: 60, place: 300 };
+export const RADII_KM = [10, 25, 50];
+export const RADIUS_KM = 25;
 export const MAX_OPEN_PER_PHONE = 3;
 export const HIDE_AT_REPORTS = 3;
 const MAX_RESULTS = 30;
@@ -136,10 +137,12 @@ async function listJobs(db, url, today, tomorrow) {
   const lat = Number(url.searchParams.get('lat'));
   const lon = Number(url.searchParams.get('lon'));
   const work = url.searchParams.get('work') || '';
+  const radius = url.searchParams.has('km') ? Number(url.searchParams.get('km')) : RADIUS_KM;
   if (!inIndia(lat, lon)) throw new Problem(400, 'where');
   if (work && !WORK.includes(work)) throw new Problem(400, 'bad');
-  const dLat = RADIUS_KM / 111.2;
-  const dLon = RADIUS_KM / (111.2 * Math.cos((lat * Math.PI) / 180));
+  if (!RADII_KM.includes(radius)) throw new Problem(400, 'bad');
+  const dLat = radius / 111.2;
+  const dLon = radius / (111.2 * Math.cos((lat * Math.PI) / 180));
   const { results } = await db
     .prepare(
       `SELECT id, work, people - ${acceptedCount} AS people, pay, day, lat, lon FROM jobs
@@ -150,11 +153,118 @@ async function listJobs(db, url, today, tomorrow) {
     .all();
   const jobs = results
     .map((job) => ({ ...job, when: job.day === today ? 'today' : 'tomorrow', km: distanceKm(lat, lon, job.lat, job.lon) }))
-    .filter((job) => job.km <= RADIUS_KM)
+    .filter((job) => job.km <= radius)
     .sort((a, b) => a.day.localeCompare(b.day) || a.km - b.km)
     .slice(0, MAX_RESULTS)
     .map(({ day, km, ...job }) => ({ ...job, km: Math.round(km * 10) / 10 }));
   return json({ jobs });
+}
+
+const GEO_AGENT = 'AddaRelay/1.0 (+https://github.com/narayananagapuri25/adda-relay)';
+const GEO_CACHE_S = 7 * 86400;
+
+function placeOf(lat, lon, parts) {
+  const words = [...new Set(parts.filter((p) => typeof p === 'string' && p.trim()).map((p) => p.trim().slice(0, 80)))];
+  if (!words.length || !inIndia(lat, lon)) return null;
+  return { name: words[0], area: words.slice(1, 3).join(', '), lat: Math.round(lat * 1e5) / 1e5, lon: Math.round(lon * 1e5) / 1e5 };
+}
+
+async function getJson(url) {
+  const response = await fetch(url, { headers: { 'user-agent': GEO_AGENT, accept: 'application/json' }, signal: AbortSignal.timeout(6000) });
+  if (!response.ok) throw new Error(`geocoder HTTP ${response.status}`);
+  return response.json();
+}
+
+async function photon({ q, lat, lon }) {
+  const url = q
+    ? new URL('https://photon.komoot.io/api')
+    : new URL('https://photon.komoot.io/reverse');
+  if (q) {
+    url.searchParams.set('q', q);
+    url.searchParams.set('bbox', '68,6,97.5,37.5');
+    url.searchParams.set('limit', '6');
+  }
+  if (lat !== undefined) {
+    url.searchParams.set('lat', lat);
+    url.searchParams.set('lon', lon);
+  }
+  if (!q) url.searchParams.set('limit', '1');
+  const { features = [] } = await getJson(url);
+  return features
+    .filter((f) => f?.properties?.countrycode === 'IN')
+    .map(({ geometry, properties: p }) =>
+      placeOf(Number(geometry?.coordinates?.[1]), Number(geometry?.coordinates?.[0]), [
+        p.name || p.street, p.district || p.locality, p.city || p.county, p.state,
+      ]));
+}
+
+async function nominatim({ q, lat, lon }) {
+  const url = new URL(`https://nominatim.openstreetmap.org/${q ? 'search' : 'reverse'}`);
+  url.searchParams.set('format', 'jsonv2');
+  url.searchParams.set('addressdetails', '1');
+  if (q) {
+    url.searchParams.set('q', q);
+    url.searchParams.set('countrycodes', 'in');
+    url.searchParams.set('limit', '6');
+  } else {
+    url.searchParams.set('lat', lat);
+    url.searchParams.set('lon', lon);
+    url.searchParams.set('zoom', '16');
+  }
+  const found = await getJson(url);
+  return (Array.isArray(found) ? found : [found])
+    .filter((r) => r?.address?.country_code === 'in')
+    .map((r) => {
+      const a = r.address;
+      return placeOf(Number(r.lat), Number(r.lon), [
+        r.name || a.road || a.neighbourhood, a.suburb || a.neighbourhood || a.village, a.city || a.town || a.state_district, a.state,
+      ]);
+    });
+}
+
+// Free OpenStreetMap geocoders. Photon first; Nominatim only if it fails, at most one request per search.
+async function geocodeOsm(query) {
+  const key = new Request(`https://geocode.adda-relay.invalid/?${new URLSearchParams(query)}`);
+  const cache = typeof caches === 'undefined' ? null : caches.default;
+  const hit = await cache?.match(key);
+  if (hit) return hit.json();
+  let places;
+  try {
+    places = await photon(query);
+  } catch (error) {
+    console.warn('Photon unavailable', String(error));
+    places = await nominatim(query);
+  }
+  const seen = new Set();
+  const list = places.filter((p) => p && !seen.has(p.name + '|' + p.area) && seen.add(p.name + '|' + p.area));
+  await cache?.put(key, new Response(JSON.stringify(list), { headers: { 'cache-control': `public, max-age=${GEO_CACHE_S}` } }));
+  return list;
+}
+
+async function findPlace(db, request, env, url, today) {
+  const q = (url.searchParams.get('q') || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+  const hasPoint = url.searchParams.has('lat') || url.searchParams.has('lon');
+  const lat = Number(url.searchParams.get('lat'));
+  const lon = Number(url.searchParams.get('lon'));
+  if (hasPoint && !inIndia(lat, lon)) throw new Problem(400, 'where');
+  if (!q && !hasPoint) throw new Problem(400, 'bad');
+  if (q && (q.length < 2 || q.length > 80)) throw new Problem(400, 'bad');
+  await limit(db, 'place', await visitor(request, env, today), today);
+  const query = q ? { q } : {};
+  // Reverse lookups need ~100 m; search bias only needs ~10 km. Rounding also improves caching.
+  if (hasPoint) Object.assign(query, q
+    ? { lat: Math.round(lat * 10) / 10, lon: Math.round(lon * 10) / 10 }
+    : { lat: Math.round(lat * 1000) / 1000, lon: Math.round(lon * 1000) / 1000 });
+  let places;
+  try {
+    places = await (env.GEOCODER || geocodeOsm)(query);
+  } catch (error) {
+    console.warn('Place lookup failed', String(error));
+    throw new Problem(503, 'noplace');
+  }
+  return new Response(JSON.stringify({ places: places.filter(Boolean).slice(0, 6) }), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, max-age=86400' },
+  });
 }
 
 async function postJob(db, request, env, today, tomorrow, now) {
@@ -350,6 +460,10 @@ export async function handle(request, env, now = Date.now()) {
       if (request.method === 'GET') return await listJobs(db, url, today, tomorrow);
       if (request.method === 'POST') return await postJob(db, request, env, today, tomorrow, now);
       throw new Problem(405, 'method');
+    }
+    if (path === '/api/place') {
+      if (request.method !== 'GET') throw new Problem(405, 'method');
+      return await findPlace(db, request, env, url, today);
     }
     if (path === '/api/mine') {
       if (request.method !== 'POST') throw new Problem(405, 'method');

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, istDay, normalizePhone } from '../src/api.js';
+import { handle, istDay, normalizePhone, LIMITS } from '../src/api.js';
 import { LocalD1 } from '../tools/d1-sqlite.mjs';
 
 const NOW = Date.UTC(2026, 5, 10, 2, 0); // 07:30 IST on 10 June 2026
@@ -57,7 +57,7 @@ test('employer posts and a nearby worker sees the job without the phone number',
   ]);
   assert.ok(!JSON.stringify(near.body).includes('9876543210'));
   assert.deepEqual((await call('GET', '/api/jobs?lat=17.49&lon=78.42&work=clean')).body.jobs, []);
-  assert.deepEqual((await call('GET', '/api/jobs?lat=17.70&lon=78.42')).body.jobs, [], 'about 24 km away');
+  assert.deepEqual((await call('GET', '/api/jobs?lat=17.76&lon=78.42')).body.jobs, [], 'about 30 km away');
 });
 
 test('custom daily pay is the same for nearby workers and the employer, including both limits', async () => {
@@ -294,4 +294,66 @@ test('phone and day helpers', () => {
   assert.equal(normalizePhone('5876543210'), '');
   assert.equal(istDay(Date.UTC(2026, 5, 10, 18, 29)), '2026-06-10');
   assert.equal(istDay(Date.UTC(2026, 5, 10, 18, 30)), '2026-06-11');
+});
+
+test('workers search 25 km by default and can look up to 50 km', async () => {
+  const { call } = setup();
+  const { id } = (await call('POST', '/api/jobs', job())).body;
+  const ids = async (query) => (await call('GET', `/api/jobs?${query}`)).body.jobs.map((j) => j.id);
+  assert.deepEqual(await ids('lat=17.385&lon=78.4867'), [id], 'central Hyderabad, about 14 km away');
+  assert.deepEqual(await ids('lat=17.385&lon=78.4867&km=10'), []);
+  assert.deepEqual(await ids('lat=17.76&lon=78.42'), [], 'about 30 km away');
+  assert.deepEqual(await ids('lat=17.76&lon=78.42&km=50'), [id]);
+  assert.equal((await call('GET', '/api/jobs?lat=17.76&lon=78.42&km=500')).status, 400);
+});
+
+test('place search and reverse lookup go through a rate-limited geocoder', async () => {
+  const { call, env } = setup();
+  const asked = [];
+  env.GEOCODER = async (query) => {
+    asked.push(query);
+    if (query.q === 'down') throw new Error('offline');
+    return [{ name: 'Dilsukhnagar', area: 'Hyderabad, Telangana', lat: 17.369, lon: 78.526 }, null];
+  };
+  const found = await call('GET', '/api/place?q=%20Dilsukh%20%20nagar&lat=17.4321&lon=78.4567');
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.body.places, [{ name: 'Dilsukhnagar', area: 'Hyderabad, Telangana', lat: 17.369, lon: 78.526 }]);
+  assert.match(found.headers.get('cache-control'), /private/);
+  assert.equal((await call('GET', '/api/place?lat=17.36912&lon=78.52634')).status, 200);
+  assert.deepEqual(asked, [{ q: 'Dilsukh nagar', lat: 17.4, lon: 78.5 }, { lat: 17.369, lon: 78.526 }]);
+  for (const bad of ['', 'q=a', 'lat=51.5&lon=-0.12', `q=${'x'.repeat(81)}`]) {
+    assert.equal((await call('GET', `/api/place?${bad}`)).status, 400, bad);
+  }
+  assert.equal((await call('POST', '/api/place?q=Uppal', {})).status, 405);
+  assert.deepEqual((await call('GET', '/api/place?q=down')).body, { error: 'noplace' });
+  const other = { ip: '10.0.0.9' };
+  for (let i = 0; i < LIMITS.place; i++) await call('GET', '/api/place?q=Uppal', undefined, other);
+  assert.deepEqual((await call('GET', '/api/place?q=Uppal', undefined, other)).body, { error: 'limit' });
+});
+
+test('the OpenStreetMap geocoder keeps Indian places and falls back from Photon to Nominatim', async (t) => {
+  const { call } = setup();
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const urls = [];
+  let photonUp = true;
+  globalThis.fetch = async (url, init) => {
+    urls.push(String(url));
+    assert.match(init.headers['user-agent'], /^AddaRelay\//);
+    if (String(url).startsWith('https://photon.komoot.io/')) {
+      if (!photonUp) return new Response('busy', { status: 503 });
+      return Response.json({ features: [
+        { geometry: { coordinates: [78.5263, 17.3691] }, properties: { countrycode: 'IN', name: 'Dilsukhnagar', city: 'Hyderabad', state: 'Telangana' } },
+        { geometry: { coordinates: [-0.12, 51.5] }, properties: { countrycode: 'GB', name: 'London' } },
+      ] });
+    }
+    return Response.json({ lat: '17.4058', lon: '78.5591', name: '', address: { country_code: 'in', suburb: 'Uppal', city: 'Hyderabad' } });
+  };
+  const search = await call('GET', '/api/place?q=dilsukhnagar');
+  assert.deepEqual(search.body.places, [{ name: 'Dilsukhnagar', area: 'Hyderabad, Telangana', lat: 17.3691, lon: 78.5263 }]);
+  assert.match(urls[0], /^https:\/\/photon\.komoot\.io\/api\?q=dilsukhnagar&bbox=68%2C6%2C97\.5%2C37\.5&limit=6$/);
+  photonUp = false;
+  const reverse = await call('GET', '/api/place?lat=17.4058&lon=78.5591');
+  assert.deepEqual(reverse.body.places, [{ name: 'Uppal', area: 'Hyderabad', lat: 17.4058, lon: 78.5591 }]);
+  assert.match(urls.at(-1), /^https:\/\/nominatim\.openstreetmap\.org\/reverse\?/);
 });

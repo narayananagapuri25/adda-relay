@@ -14,7 +14,7 @@ SRC, PUBLIC = ROOT / 'src', ROOT / 'public'
 AUDIO = PUBLIC / 'audio'
 LANGS = ('te', 'hi', 'en')
 HEADERS = """/*
-  Content-Security-Policy: default-src 'none'; script-src 'self' {script}; style-src {style}; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' {script}; style-src {style}; img-src 'self' https://tile.openstreetmap.org; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()

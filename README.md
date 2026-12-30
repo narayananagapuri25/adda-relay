@@ -25,7 +25,7 @@ leave a pending search; a late result won't pull you back. Wait for confirmation
 when sending, accepting, closing or reporting work.
 
 **Post work** — pick the work picture → how many people → daily pay per
-person → today or tomorrow → tap the pin at the work place → check the saved
+person → today or tomorrow → choose the work place → check the saved
 mobile and other details → send. Pick a suggested rate or tap the pencil **Enter amount** to enter
 ₹1–₹99,999 in whole rupees. On the review screen, **Change** returns to work
 type. **Edit pay** changes only the rate and recalculates the total before
@@ -33,8 +33,18 @@ sending. **My posted work** shows how many workers have
 accepted. Tap a shared name to call that person, **Refresh** for an update,
 or **Enough people** to close early.
 
-**Find work** — pick the work picture (or all work) → tap the pin. The app
-shows work within 10 km, nearest first, today before tomorrow. Each card can be read
+**Choosing a place** — like other map apps, there are three ways: tap the pin to
+use the phone's location, type an area, village or landmark and pick a result, or
+**Choose on the map** and drag it until the centre pin is on the place (zoom with
++/−, pinch or the mouse wheel). Search results and the phone location open the map
+so the place can be checked before **Use this place**. The last 3 confirmed places
+are offered as one-tap shortcuts. **Change place** on the review, results and
+no-work screens returns to this step.
+
+**Find work** — pick the work picture (or all work) → choose a place. The app
+shows work within 25 km of that place, nearest first, today before tomorrow;
+**Look farther** widens it to 50 km. Work you posted from this browser is shown too,
+marked **This is your post**, with **My posted work** instead of Call and Accept. Each card can be read
 aloud. **Call** contacts the employer but does not reserve work. Agree on pay, hours
 and the location first. Tap **Accept work**, check the name and mobile shown and tap
 **Share & accept** to send them to this employer and take one place. **My accepted
@@ -75,9 +85,14 @@ those on iPhone, use separate storage. Use the same installation for ongoing wor
 
 * The app never asks for or handles money. Every work card says *never pay anyone to
   get work*, and the About section gives the emergency number 112.
-* GPS is requested at the pin, not during setup. The app uses a search location
+* GPS is requested only when you tap the location pin, never during setup. The app uses a search location
   to find work without storing it in the database. It stores a posted work site
   rounded to approximately 100 m. **Map** opens the work site in Google Maps.
+* Place search and place names go through `GET /api/place`, which forwards the
+  typed text or a rounded position (about 100 m; about 10 km for search bias) to
+  OpenStreetMap's Photon geocoder, falling back to Nominatim. Your network address
+  is not forwarded. Map images load directly from `tile.openstreetmap.org`.
+  The last 3 places you confirm are kept only in this browser.
 * A poster's number is shown to anyone who taps **Call** and is erased when the
   job fills, closes or is removed. A worker's name and mobile are stored per job
   only on confirmed acceptance. Only the matching private posting key can retrieve
@@ -91,10 +106,11 @@ those on iPhone, use separate storage. Use the same installation for ongoing wor
 * Reporting removes the job from your results until you reload the app.
   Posts reported by 3 different people are hidden for everyone.
 * Abuse limits per network per day: 5 posts, 40 calls, 20 acceptance attempts,
-  40 receipt lookups, 60 management requests, 10 reports; at most 3 open posts
+  40 receipt lookups, 60 management requests, 10 reports, 300 place lookups; at most 3 open posts
   per phone number. Limits use a one-way daily hash of the network address, deleted the
   next day.
 * Strict Content-Security-Policy, no third-party scripts, fonts, trackers or cookies.
+  Map data © OpenStreetMap contributors (ODbL).
 
 ## Run it for free on Cloudflare
 

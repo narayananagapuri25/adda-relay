@@ -76,7 +76,33 @@ main,#choices{display:grid;gap:12px;min-width:0}
 .slip button+button,.slip button+.pill{border-top:1px solid var(--line)}
 .slip [data-action=hearPay]{background:#daf4e7}
 .payRow{display:flex;gap:6px}
-.slip [data-action=customPay]{flex:none;flex-direction:column;justify-content:center;width:auto;min-width:60px;gap:2px;font-size:.88rem;background:#fff2b9;border:2px solid #ddbd55}
+.slip [data-action=customPay],.slip [data-action=changePlace]{flex:none;flex-direction:column;justify-content:center;width:auto;min-width:60px;gap:2px;font-size:.88rem;background:#fff2b9;border:2px solid #ddbd55}
+.search{display:flex;gap:8px}
+.search input{flex:1;min-width:0;border:2px solid #77958a;border-radius:16px;padding:8px 12px;min-height:58px;background:white;color:var(--ink);font:inherit;font-size:1.1rem}
+.search input:focus{outline:3px solid var(--jade);outline-offset:1px}
+.search button{min-width:64px}
+.or{margin:0;text-align:center;color:var(--shade);font-size:.95rem}
+.found{display:grid;gap:8px}
+.found button{justify-content:flex-start;text-align:left;gap:10px;font-size:1.08rem}
+.found .art{width:44px;height:38px}
+.found small{display:block;color:var(--shade);font-size:.88rem;font-weight:600}
+.recent{background:#eef4e9}
+.map{position:relative;height:clamp(230px,44vh,380px);overflow:hidden;border-radius:20px;border:2px solid var(--line);background:#dfe8e2;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.map:active{cursor:grabbing}
+.map:focus-visible{outline:4px solid #a52b1d;outline-offset:3px}
+.tiles{position:absolute;inset:0}
+.tiles img{position:absolute;left:0;top:0;width:256px;height:256px;max-width:none;pointer-events:none}
+.mpin{position:absolute;left:calc(50% - 30px);top:calc(50% - 47px);width:60px;height:52px;pointer-events:none;filter:drop-shadow(0 3px 2px #0005)}
+.zoom{position:absolute;right:8px;top:8px;display:grid;gap:6px}
+.zoom button{min-height:48px;min-width:48px;font-size:1.6rem;font-weight:800;padding:0}
+.osm{position:absolute;right:0;bottom:0;background:#fffc;padding:1px 6px;font-size:.72rem;font-weight:500;border-top-left-radius:8px}
+.pname{margin:0;text-align:center;min-height:2.8em;font-size:1.05rem;overflow-wrap:anywhere}
+.pname small{display:block;color:var(--shade);font-weight:600;font-size:.9rem}
+.where{justify-content:flex-start;text-align:left;min-height:48px;font-size:1rem;background:#eef4e9;gap:6px}
+.where svg{width:24px;height:24px}
+.where span{flex:1;min-width:0;overflow-wrap:anywhere}
+.where b{color:var(--jade);white-space:nowrap}
+.yours{background:#e4ecfe;border-radius:12px;color:#25427e}
 .hot{outline:4px solid #9c3f07;outline-offset:1px;box-shadow:0 0 0 6px #ffdd82}
 .slip .art{width:56px;height:48px}
 .slip [data-action^=hear]>svg:last-child{margin-left:auto;width:22px;color:#31594f}
@@ -140,6 +166,8 @@ a{color:#075540}
   <symbol id="phone" viewBox="0 0 32 32"><path d="M4 3h6l3 8-4 3q3 6 9 9l3-4 8 3v6C14 32 0 17 4 3Z" fill="currentColor"/><path d="M18 3q10 1 11 11m-11-6q5 1 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
   <symbol id="map" viewBox="0 0 32 32"><path d="M2 7l9-4 10 4 9-4v22l-9 4-10-4-9 4Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/><path d="M11 3v22m10-18v22" stroke="currentColor" stroke-width="2"/></symbol>
   <symbol id="flag" viewBox="0 0 32 32"><path d="M7 30V3" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M8 4h18l-4 6 4 6H8Z" fill="currentColor"/></symbol>
+  <symbol id="find" viewBox="0 0 32 32"><circle cx="13" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="3.6"/><path d="m20 20 9 9" stroke="currentColor" stroke-width="4.4" stroke-linecap="round"/></symbol>
+  <symbol id="gps" viewBox="0 0 32 32"><circle cx="16" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 1v6m0 18v6M1 16h6m18 0h6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
   <symbol id="erase" viewBox="0 0 32 32"><path d="M11 6h18v20H11L2 16Z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round"/><path d="m15 11 10 10m0-10L15 21" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
   <symbol id="pencil" viewBox="0 0 32 32"><path d="M4 21 22 3l7 7-18 18-9 2z" fill="#ffd155" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="m18 7 7 7M4 21l7 7" stroke="currentColor" stroke-width="2.5"/></symbol>
   <symbol id="again" viewBox="0 0 32 32"><path d="M26 16a10 10 0 1 1-3-7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M25 3v8h-8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -236,8 +264,8 @@ a{color:#075540}
   <p><b>Safety.</b> Never pay anyone money to get work. Agree the work, hours and pay on the phone before you travel. Go with someone you trust if unsure. In an emergency, call 112. Use the red flag to report fake work or anyone asking for money; posts reported by three people are hidden.</p>
   <p><b>Accepting work.</b> Speak to the employer first. Call does not book a place. Once you agree, tap Accept work, check your details and confirm to share your name and mobile with that employer and take one place. Your browser saves the work details and map under My accepted work. When the last place is taken, the job stops appearing in searches.</p>
   <p><b>Pay.</b> The employer pays you directly. Tap I got paid only after receiving your wages. The checkmark is a reminder on this browser until the work day ends. It does not send money or notify the employer.</p>
-  <p><b>Privacy.</b> Setup does not send your details or ask for location. Search uses your location to find nearby work, not to create a location history. When you post, we save the work type, people, pay, day, approximate work place (about 100 m), phone and language. People who tap Call can see that phone number until the job closes. When you accept, we store your name and number for that job. Only the holder of the posting key can see them, including after the job fills, until the work day ends in India. Expired jobs, contacts, reservations and daily network abuse codes are deleted on the next submission. Your browser keeps your profile, language, private job keys and accepted work details.</p>
-  <p><b>Open source.</b> <a href="https://github.com/narayananagapuri25/adda-relay">github.com/narayananagapuri25/adda-relay</a> (MIT licence).</p>
+  <p><b>Privacy.</b> Setup does not send your details or ask for location. To find or post work, use your phone location, search for an area or landmark, or move the map. That place is used for the search or post, not to create a location history. Area names are looked up through our server at OpenStreetMap geocoders (Photon by Komoot, or Nominatim), without your IP address. Map pictures load directly from OpenStreetMap, which sees your IP address and the map area. Your last three chosen places stay only in this browser. When you post, we save the work type, people, pay, day, approximate work place (about 100 m), phone and language. People who tap Call can see that phone number until the job closes. When you accept, we store your name and number for that job. Only the holder of the posting key can see them, including after the job fills, until the work day ends in India. Expired jobs, contacts, reservations and daily network abuse codes are deleted on the next submission. Your browser keeps your profile, language, private job keys and accepted work details.</p>
+  <p><b>Open source.</b> <a href="https://github.com/narayananagapuri25/adda-relay">github.com/narayananagapuri25/adda-relay</a> (MIT licence). Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
   <p>Synthetic voice prompts generated offline with Sulabh Katiyar’s Indic Tiny TTS
   (<a href="https://huggingface.co/sulabhkatiyar/indic-tiny-tts-telugu">Telugu</a>,
   <a href="https://huggingface.co/sulabhkatiyar/indic-tiny-tts-hindi">Hindi</a>,
@@ -302,6 +330,16 @@ let profile=savedProfile(),draft=null,posts=savedPosts(),postAttempt=null,liveId
 let page=profile?'start':'profile',role='',work='paint',people=1,when='today',idx=0;
 let trail=[],depth=0,landing=null,first=first0,help='',busy=false,reading=null,loc=null,jobs=[],mineJobs=[],revealed={};
 const reported=new Set();
+const RADII=[25,50];
+let radius=RADII[0],query='',found=null,pick=null;
+const inIndia=p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon)&&p.lat>=6&&p.lat<=37.5&&p.lon>=68&&p.lon<=97.5;
+const recentPlaces=()=>store.get('recent',[]).filter(p=>inIndia(p)&&typeof p.name==='string'&&p.name).slice(0,3);
+function rememberPlace(p){
+  if(!p.name)return;
+  const same=q=>Math.abs(q.lat-p.lat)<0.002&&Math.abs(q.lon-p.lon)<0.002;
+  try{store.set('recent',[{name:p.name,area:p.area||'',lat:p.lat,lon:p.lon},...recentPlaces().filter(q=>!same(q))].slice(0,3))}
+  catch(e){console.warn('Recent place not saved',e.code)}
+}
 let pay=0,payDraft='';
 let currentDay=indiaDay();
 const places=()=>store.get('places',[]).filter(p=>p&&p.day>=indiaDay()&&typeof p.id==='string'&&typeof p.key==='string');
@@ -342,7 +380,7 @@ const acceptLabel=()=>tr('పని ఒప్పుకుంటాను','क�
 const myWorkLabel=()=>tr('నేను ఒప్పుకున్న పనులు','मेरे लिए तय काम','My accepted work');
 const mapLabel=()=>tr('దారి','रास्ता','Map');
 const placesLeft=n=>tr(`ఇంకా ${n} మంది కావాలి`,`अभी ${n} और चाहिए`,`${n} ${n===1?'place':'places'} left`);
-const kmKey=km=>km<1?'km0':'km'+Math.min(10,Math.round(km));
+const kmKey=km=>km<1?'km0':km<=10?'km'+Math.round(km):'';
 const kmText=km=>(km<1?'< 1':Math.round(km))+' '+tr('కి.మీ.','कि.मी.','km');
 const phoneText=p=>`+91 ${p.slice(0,5)} ${p.slice(5)}`;
 const payQuestion=()=>tr('ఒక్కొక్కరికి రోజు కూలి?','एक का दिन का मेहनताना?','One day’s pay per person?');
@@ -361,8 +399,10 @@ function prompts(){
     case 'amount':return [['enterPay','#amount'],...(validPayDraft()?payPrompts(Number(payDraft),'each','#amount'):[])];
     case 'when':return [['when'],['today',sel('today')],['tomorrow',sel('tomorrow')]];
     case 'place':return [['where'+role,sel('locate')]];
+    case 'map':return [[role==='W'?'whereW':'come']];
     case 'review':return [[work,sel('hearJob')],['n'+people,sel('hearJob')],[when,sel('hearJob')],...payPrompts(pay,'each',sel('hearPay')),['customPay',sel('customPay')],['come',sel('hearPlace')],['consent',sel('hearPhone')],['post',sel('send')],['edit',sel('edit')]];
-    case 'jobs':return j?[[j.work,sel('hearJob')],['n'+j.people,sel('hearJob')],[j.when,sel('hearJob')],[kmKey(j.km),sel('hearPlace')],...payPrompts(j.pay,'w',sel('hearPay')),['call',sel('call')],['first',sel('call')],['accept',sel('accept')],['dir',sel('dir')],['safe',sel('hearSafe')],...(jobs.length>1?[['nextjob',sel('nextjob')]]:[]),['report',sel('report')]]:[['none']];
+    case 'jobs':return j?[[j.work,sel('hearJob')],['n'+j.people,sel('hearJob')],[j.when,sel('hearJob')],...(kmKey(j.km)?[[kmKey(j.km),sel('hearPlace')]]:[]),...payPrompts(j.pay,'w',sel('hearPay')),
+      ...(j.mine?[['mine','.yours']]:[['call',sel('call')],['first',sel('call')],['accept',sel('accept')]]),['dir',sel('dir')],['safe',sel('hearSafe')],...(jobs.length>1?[['nextjob',sel('nextjob')]]:[]),...(j.mine?[]:[['report',sel('report')]])]:[['none']];
     case 'acceptAsk':return [['share','.identity'],[j.work],[j.when],...payPrompts(j.pay),['agree',sel('confirmAccept')]];
     case 'accepted':case 'myWork':return [[page],...acceptedWork().flatMap(p=>{
       const item=`[data-id="${safeId(p.id)}"]`;
@@ -464,7 +504,7 @@ function showError(text,voice=''){
 }
 const problems={
   neterr:['ఇంటర్నెట్ లేదు. మళ్ళీ ప్రయత్నించండి.','इंटरनेट नहीं है। फिर से कोशिश करें।','No internet. Please try again.'],
-  noloc:['లొకేషన్ ఆన్ చేసి మళ్ళీ పిన్ నొక్కండి.','लोकेशन चालू करके फिर से पिन दबाएँ।','Turn on location and tap the pin again.'],
+  noloc:['లొకేషన్ రాలేదు. లొకేషన్ ఆన్ చేయండి, లేదా చోటు పేరు వెతకండి, మ్యాప్‌లో ఎంచుకోండి.','लोकेशन नहीं मिली। लोकेशन चालू करें, या जगह का नाम खोजें या नक्शे पर चुनें।','Could not get your location. Turn on location, or search for the place or choose it on the map.'],
   badname:['మీ పేరు అక్షరాలతో రాయండి.','अपना नाम अक्षरों में लिखें।','Enter your name using letters.'],
   badphone:['పది అంకెల మొబైల్ నంబరు ఇవ్వండి.','दस अंकों का मोबाइल नंबर लिखें।','Enter a valid 10-digit Indian mobile number.'],
   storage:['ఇక్కడ వివరాలు దాచలేకపోయాం. ఫోన్‌లో ఖాళీ చూసి మళ్ళీ ప్రయత్నించండి.','जानकारी सेव नहीं हुई। फ़ोन में जगह देखकर फिर कोशिश करें।','Could not save here. Allow site storage and check free space, then try again.'],
@@ -473,6 +513,8 @@ const problems={
   badpay:['₹1 నుంచి ₹99,999 వరకు పూర్తి రూపాయలు ఇవ్వండి.','₹1 से ₹99,999 तक पूरे रुपये लिखें।','Enter ₹1 to ₹99,999 in whole rupees.'],
   gone:['ఈ పనికి మనుషులు దొరికేశారు.','इस काम के लिए लोग मिल गए हैं।','This work is already filled.'],
   limit:['ఈ రోజు చాలా సార్లు ప్రయత్నించారు. రేపు మళ్ళీ ప్రయత్నించండి.','आज बहुत बार कोशिश हो गई। कल फिर कोशिश करें।','Too many tries today. Please try again tomorrow.'],
+  noplace:['ఇప్పుడు చోటు వెతకలేకపోయాం. మ్యాప్‌లో చోటు ఎంచుకోండి.','अभी जगह नहीं खोज पाए। नक्शे पर जगह चुनें।','Could not search places now. Choose the place on the map.'],
+  outside:['భారతదేశంలో ఒక చోటు ఎంచుకోండి.','भारत में कोई जगह चुनें।','Choose a place in India.'],
   oops:['ఏదో తప్పు జరిగింది. మళ్ళీ ప్రయత్నించండి.','कुछ गड़बड़ हो गई। फिर से कोशिश करें।','Something went wrong. Please try again.']
 };
 function fail(error){
@@ -480,7 +522,7 @@ function fail(error){
   const key=Object.hasOwn(problems,code)?code:'oops';
   if(key==='oops')console.error(error);
   halt();
-  showError(problems[key][lang],key);
+  showError(problems[key][lang],audio[full(key)]?key:'');
 }
 async function api(path,body){
   let response,data;
@@ -564,6 +606,9 @@ function paymentButton(p){
   return button('payment','payment',content,` data-id="${safeId(p.id)}" aria-pressed="${!!p.paid}"`);
 }
 const mineKeys=m=>[m.work,m.when,...payKeys(m.pay,'each'),...(m.status==='open'?['places','n'+(m.people-m.accepted)]:['gone'])];
+const placeLabel=p=>p?.name||(p?.gps?tr('మీరు ఉన్న చోటు','आपकी अभी की जगह','Where you are now'):tr('మ్యాప్‌లో ఎంచుకున్న చోటు','नक्शे पर चुनी जगह','Place chosen on the map'));
+const placeButton=(action,p,i,cls='')=>button(action,cls,art('pin')+`<span><bdi>${text(p.name)}</bdi>${p.area?`<small><bdi>${text(p.area)}</bdi></small>`:''}</span>`,` data-index="${i}"`);
+const whereButton=()=>button('changePlace','where',svg('pin')+`<span><bdi id="whereName">${text(placeLabel(loc))}</bdi> · ${radius} ${tr('కి.మీ.','कि.मी.','km')}</span><b>${tr('చోటు మార్చు','जगह बदलें','Change place')}</b>`);
 function callButton(j){
   const number=revealed[j.id];
   return button('call','yes call',svg('phone')+(number?`<span class="num">${phoneText(number)}</span>`:tr('ఫోన్','फ़ोन करें','Call')));
@@ -602,31 +647,49 @@ function view(){
       (people>1?`<div id="payTotal" aria-live="polite"></div>`:'')+keypad('payok')];
     case 'when':return [tr('పని ఎప్పుడు?','काम कब है?','When is the work?'),
       ['today','tomorrow'].map((w,i)=>button(w,'choice '+(i?'blue':'butter'),art(w)+`<span>${dayName(w)}<small>${dateOf(w)}</small></span>`)).join('')];
-    case 'place':return role==='W'?[tr('దగ్గరలో పని','पास में काम','Work near you'),
-      button('locate','choice aqua',art('pin')+`<span>${tr('నా దగ్గర పని చూపించు','मेरे पास का काम दिखाओ','Show work near me')}</span>`+svg('next','next'))+
-      `<p class="hint">${tr('మీ లొకేషన్ ఎక్కడా దాచుకోము.','आपकी लोकेशन कहीं सेव नहीं होती।','Your location is never saved.')}</p>`]:
-      [tr('పని చోటు','काम की जगह','Where is the work?'),
-      button('locate','choice aqua',art('pin')+`<span>${tr('నేను పని చోటులో ఉన్నాను','मैं काम की जगह पर हूँ','I am at the work place')}</span>`+svg('next','next'))+
-      `<p class="hint">${tr('పనివాళ్లు ఈ చోటుకు వస్తారు.','कामगार इसी जगह आएँगे।','Workers will come to this place.')}</p>`];
+    case 'place':{
+      const recent=recentPlaces();
+      const label=tr('ఊరు, ప్రాంతం లేదా గుర్తు పేరు','इलाका, गाँव या पहचान की जगह','Area, village or landmark');
+      return [role==='W'?tr('ఎక్కడ పని కావాలి?','कहाँ काम चाहिए?','Where do you want work?'):tr('పని చోటు','काम की जगह','Where is the work?'),
+        button('locate','choice aqua',art('pin')+`<span>${role==='W'?tr('నా దగ్గర పని చూపించు','मेरे पास का काम दिखाओ','Show work near me'):tr('నేను పని చోటులో ఉన్నాను','मैं काम की जगह पर हूँ','I am at the work place')}<small>${tr('ఫోన్ లొకేషన్ వాడుతుంది','फ़ोन की लोकेशन से','Uses phone location')}</small></span>`+svg('next','next'))+
+        `<p class="or">${tr('లేదా చోటు వెతకండి','या जगह खोजें','or search for the place')}</p>`+
+        `<div class="search"><input id="placeQuery" type="search" enterkeyhint="search" autocomplete="off" maxlength="80" dir="auto" aria-label="${label}" placeholder="${label}">${button('search','yes',svg('find'),` aria-label="${tr('వెతుకు','खोजें','Search')}"`)}</div>`+
+        (found?found.length?`<div class="found">${found.map((p,i)=>placeButton('foundPlace',p,i)).join('')}</div>`:
+          `<p class="hint">${tr('ఏ చోటూ దొరకలేదు. వేరే పేరు రాయండి లేదా మ్యాప్‌లో ఎంచుకోండి.','कोई जगह नहीं मिली। दूसरा नाम लिखें या नक्शे पर चुनें।','No place found. Try another name or use the map.')}</p>`:'')+
+        (recent.length&&!found?`<p class="or">${tr('ఇంతకు ముందు ఎంచుకున్నవి','पहले चुनी जगहें','Recent places')}</p><div class="found">${recent.map((p,i)=>placeButton('recentPlace',p,i,'recent')).join('')}</div>`:'')+
+        button('pickMap','wide',svg('map')+tr('మ్యాప్‌లో ఎంచుకోండి','नक्शे पर चुनें','Choose on the map'))+
+        `<p class="hint">${role==='W'?tr('ఇటీవలి చోట్లు ఈ ఫోన్‌లోనే ఉంటాయి.','हाल की जगहें सिर्फ़ इसी फ़ोन में रहती हैं।','Recent places stay only on this phone.'):tr('పనివాళ్లు ఈ చోటుకు వస్తారు.','कामगार इसी जगह आएँगे।','Workers will come to this place.')}</p>`];
+    }
+    case 'map':return [role==='W'?tr('మ్యాప్ జరిపి పిన్‌ను మీ ప్రాంతం మీద పెట్టండి','नक्शा खिसकाकर पिन अपने इलाके पर रखें','Move the map so the pin is on your area'):tr('మ్యాప్ జరిపి పిన్‌ను పని చోటు మీద పెట్టండి','नक्शा खिसकाकर पिन काम की जगह पर रखें','Move the map so the pin is on the work place'),
+      `<div class="map" id="mapView" tabindex="0" role="application" aria-label="${tr('మ్యాప్','नक्शा','Map')}"><div class="tiles" id="tiles"></div>${svg('pin','mpin')}`+
+      `<div class="zoom">${button('zoomIn','','+',` aria-label="${tr('దగ్గరగా','पास से देखें','Zoom in')}"`)}${button('zoomOut','','−',` aria-label="${tr('దూరంగా','दूर से देखें','Zoom out')}"`)}</div>`+
+      `<a class="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>`+
+      `<p class="pname" id="placeName" aria-live="polite"></p>`+
+      `<div class="actions">${button('mapHere','',svg('gps')+tr('నా చోటు','मेरी जगह','My location'))}${button('confirmPlace','yes',svg('tick')+tr('ఈ చోటు సరే','यही जगह','Use this place'))}</div>`];
     case 'review':return [tr('అన్నీ సరిగ్గా ఉన్నాయా?','सब सही है?','Is this right?'),
       `<div class="slip">`+
       row('hearJob',work,`<b>${workName(work)} × ${people}</b><small>${dayName(when)} · ${dateOf(when)}</small>`)+
       `<div class="payRow">`+row('hearPay','cash',`<b class="big">${money(pay)}</b><small>${tr('ఒక్కొక్కరికి','हर एक को','each')} · ${tr('మొత్తం','कुल','total')} ${money(pay*people)}</small>`)+
       button('customPay','',svg('pencil')+tr('కూలి మార్చు','रकम बदलें','Edit pay'))+`</div>`+
-      row('hearPlace','pin',`<b>${tr('మీరు ఉన్న చోటు','आपकी अभी की जगह','Where you are now')}</b><small>${tr('పనివాళ్లు ఇక్కడికి వస్తారు','कामगार यहाँ आएँगे','Workers come here')}</small>`)+
+      `<div class="payRow">`+row('hearPlace','pin',`<b>${text(placeLabel(loc))}</b><small>${tr('పనివాళ్లు ఇక్కడికి వస్తారు','कामगार यहाँ आएँगे','Workers come here')}</small>`)+
+      button('changePlace','',svg('pencil')+tr('చోటు మార్చు','जगह बदलें','Change place'))+`</div>`+
       row('hearPhone','mobile',`<b>${phoneText(profile.phone)}</b><small>${tr('ఫోన్ బొమ్మ నొక్కినవారికి కనిపిస్తుంది','फ़ोन दबाने पर नंबर दिखेगा','Shown to anyone who taps Call')}</small>`)+
       `</div><div class="actions">${button('edit','',svg('arrow')+tr('మార్చు','बदलें','Change'))}${button('send','yes',svg('tick')+tr('పంపు','भेजें','Send'))}</div>`];
     case 'jobs':{
       const j=jobs[idx];
       return [tr('దగ్గరలో పని','पास में काम','Work near you')+` · ${idx+1}/${jobs.length}`,
+        whereButton()+
         `<div class="slip">`+
         row('hearJob',j.work,`<b>${workName(j.work)}</b><small>${placesLeft(j.people)} · ${dayName(j.when)}</small>`)+
-        row('hearPlace','pin',`<b>${kmText(j.km)}</b><small>${tr('మీ నుంచి దూరం','आपसे दूरी','from you')}</small>`)+
+        row('hearPlace','pin',`<b>${kmText(j.km)}</b><small>${tr('మీరు ఎంచుకున్న చోటు నుంచి','चुनी जगह से दूरी','from the chosen place')}</small>`)+
         row('hearPay','cash',`<b class="big">${money(j.pay)}</b><small>${tr('ఒక రోజు కూలి','एक दिन की मज़दूरी','for the day')}</small>`)+
         `</div>`+button('hearSafe','safe',svg('cross')+tr('పని కోసం ఎవరికీ డబ్బులు ఇవ్వకండి','काम के लिए किसी को पैसे न दें','Never pay anyone to get work')+svg('speaker'))+
+        (j.mine?`<p class="pill yours">${tr('ఇది మీరు పెట్టిన పని','यह आपका डाला काम है','This is your post')}</p>`+
+          `<div class="actions">${button('dir','',svg('map')+mapLabel())}${button('mine','yes',svg('pictures')+tr('నేను పెట్టిన పనులు','मेरे डाले काम','My posted work'))}</div>`+
+          (jobs.length>1?`<div class="actions">${button('nextjob','',tr('తరువాత','अगला','Next')+svg('next'))}</div>`:''):
         `<div class="actions">${button('dir','',svg('map')+mapLabel())}${callButton(j)}</div>`+
         button('accept','accept',svg('tick')+acceptLabel())+
-        `<div class="actions">${button('report','no',svg('flag')+tr('మోసం','शिकायत','Report'))}${jobs.length>1?button('nextjob','',tr('తరువాత','अगला','Next')+svg('next')):''}</div>`];
+        `<div class="actions">${button('report','no',svg('flag')+tr('మోసం','शिकायत','Report'))}${jobs.length>1?button('nextjob','',tr('తరువాత','अगला','Next')+svg('next')):''}</div>`)];
     }
     case 'acceptAsk':{
       const j=jobs[idx];
@@ -646,8 +709,11 @@ function view(){
     case 'reportAsk':return [tr('ఈ పని మోసమా?','क्या यह काम धोखा है?','Is this work fake?'),
       `<div class="end">${svg('flag','art flag')}<p>${tr('డబ్బులు అడిగినా, పని నిజం కాకపోయినా చెప్పండి.','पैसे माँगे या काम नकली हो तो बताएँ।','Tell us if it asks for money or is not real.')}</p></div>`+
       `<div class="actions">${button('return','',svg('arrow')+goBack())}${button('confirmReport','no',svg('flag')+tr('ఫిర్యాదు','शिकायत करें','Report'))}</div>`];
-    case 'none':return ending(tr('ఇప్పుడు పని లేదు','अभी काम नहीं है','No work nearby now'),tr('కొంచెం సేపటి తర్వాత మళ్ళీ చూడండి.','थोड़ी देर बाद फिर देखें।','Please try again a little later.'),'worker',
-      button('again','yes',svg('again')+tr('మళ్ళీ చూడు','फिर देखें','Try again'))+homeButton(''));
+    case 'none':return ending(tr('ఇప్పుడు పని లేదు','अभी काम नहीं है','No work nearby now'),
+      `<bdi>${text(placeLabel(loc))}</bdi> · ${radius} ${tr('కి.మీ. లోపల','कि.मी. के अंदर','km around')}<br>`+tr('కొంచెం సేపటి తర్వాత మళ్ళీ చూడండి.','थोड़ी देर बाद फिर देखें।','Please try again a little later.'),'worker',
+      (radius<RADII.at(-1)?button('farther','yes',svg('find')+tr('ఇంకా దూరం చూడు','और दूर देखें','Look farther')+` · ${RADII.at(-1)} km`):'')+
+      (trail.some(s=>s.page==='place')?button('changePlace','',svg('pin')+tr('చోటు మార్చు','जगह बदलें','Change place')):'')+
+      button('again',radius<RADII.at(-1)?'':'yes',svg('again')+tr('మళ్ళీ చూడు','फिर देखें','Try again'))+homeButton(''));
     case 'reported':return ending(tr('ధన్యవాదాలు','धन्यवाद','Thank you'),tr('ఈ పనిని మేము చూస్తాం.','हम इस काम की जाँच करेंगे।','We will check this work.'),'helper',
       (jobs.length?button('return','yes',tr('తరువాత పని','अगला काम','Next job')+svg('next')):'')+homeButton(jobs.length?'':'yes'));
     case 'live':return ending(tr('పని పంపాం','काम भेज दिया','Your work is live'),tr('దగ్గరలోని పనివాళ్లు మీకు ఫోన్ చేస్తారు.','पास के कामगार आपको फ़ोन करेंगे।','Workers nearby will call you.'),'pair',
@@ -733,6 +799,11 @@ function render(focus=true){
     $('amount').oninput=readAmount;
     showTotal();
   }
+  if(page==='place'){
+    $('placeQuery').value=query;
+    $('placeQuery').oninput=e=>{query=e.target.value;$('error').hidden=true};
+  }
+  if(page==='map')showMap();
   if(focus){window.scrollTo(0,0);($('amount')||$('question')).focus({preventScroll:true})}
   prefetch();
   if(unreadable.size)showError(problems.storage[lang],'storage');
@@ -777,7 +848,7 @@ addEventListener('popstate',({state})=>{
   depth=target;
   const saved=trail[depth];
   ({page,role,work,people,when,idx}=saved);
-  if(saved.day!==currentDay&&role==='E'&&['place','review'].includes(page))return revisit('when');
+  if(saved.day!==currentDay&&role==='E'&&['place','map','review'].includes(page))return revisit('when');
   if(saved.day!==currentDay&&page==='when')trail.length=depth;
   if(saved.jobId){
     idx=jobs.findIndex(j=>j.id===saved.jobId);
@@ -799,6 +870,7 @@ function reset(next='start'){
   }
   role='';work='paint';people=1;pay=0;payDraft='';when='today';idx=0;
   draft=null;postAttempt=null;liveId='';loc=null;jobs=[];mineJobs=[];revealed={};posts=savedPosts();
+  radius=RADII[0];query='';found=null;pick=null;
   page=profile?'start':'profile';
   render();
 }
@@ -820,24 +892,39 @@ function checkDay(){
     if(page==='when')render();
     return page==='when';
   }
-  if(role==='E'&&['place','review'].includes(screen)){
+  if(role==='E'&&['place','map','review'].includes(screen)){
     revisit('when');
     return true;
   }
   reset();
   return true;
 }
-async function nearby(position=loc){
-  const {jobs:list}=await api('jobs?'+new URLSearchParams({lat:position.lat,lon:position.lon,work}));
-  const own=new Set([...acceptedWork(),...savedPosts()].map(p=>p.id));
-  return list.filter(j=>WORK.includes(j.work)&&!own.has(j.id)&&!reported.has(j.id));
+async function nearby(position=loc,km=radius){
+  const {jobs:list}=await api('jobs?'+new URLSearchParams({lat:position.lat,lon:position.lon,work,km}));
+  const taken=new Set(acceptedWork().map(p=>p.id));
+  const mine=new Set(savedPosts().map(p=>p.id));
+  return list.filter(j=>WORK.includes(j.work)&&!taken.has(j.id)&&!reported.has(j.id)).map(j=>({...j,mine:mine.has(j.id)}));
 }
-const findJobs=how=>readTask(async current=>{
-  const position=await locate();
+// Jobs are searched around a chosen place: phone location, a searched area, a recent place or a map pin.
+const searchAt=(where,how='push',km=RADII[0])=>readTask(async current=>{
+  const position=where==='gps'?{...await locate(),gps:true}:where;
   if(!current())return;
-  const list=await nearby(position);
-  return ()=>{loc=position;jobs=list;go(jobs.length?'jobs':'none',{idx:0},how)};
+  const list=await nearby(position,km);
+  return ()=>{
+    loc=position;jobs=list;radius=km;
+    go(jobs.length?'jobs':'none',{idx:0},how);
+    if(!loc.name)nameLater(loc);
+  };
 });
+const findJobs=how=>searchAt('gps',how);
+// Show an area name for phone-located places without delaying the results.
+function nameLater(position){
+  placeName(position).then(p=>{
+    if(!p||loc!==position)return;
+    loc.name=p.name;
+    if($('whereName'))$('whereName').textContent=p.name;
+  }).catch(()=>{});
+}
 function noLongerOpen(){
   delete revealed[jobs[idx].id];
   jobs=[];
@@ -869,9 +956,186 @@ async function refreshJobs(){
     }
   }finally{refreshing=false}
 }
-const employerPlace=()=>readTask(async()=>{
+const employerPlace=()=>readTask(async current=>{
   const position=await locate();
-  return ()=>{loc=position;go('review')};
+  if(!current())return;
+  return ()=>openMap({...position,zoom:17});
+});
+function openMap(at){
+  pick={lat:at.lat,lon:at.lon,zoom:at.zoom||16,name:at.name||'',area:at.area||''};
+  go('map');
+}
+function chooseOnMap(){
+  if(inIndia(pick))return go('map');
+  const recent=recentPlaces()[0];
+  openMap(inIndia(loc)?{...loc,zoom:15}:recent?{...recent,zoom:14}:{lat:22.5,lon:79,zoom:5});
+}
+function choosePlace(place){
+  rememberPlace(place);
+  if(role==='W')return searchAt(place,'push');
+  loc=place;
+  go('review');
+}
+function confirmPlace(){
+  if(!inIndia(pick))return fail(problem('outside'));
+  choosePlace({lat:Math.round(pick.lat*1e5)/1e5,lon:Math.round(pick.lon*1e5)/1e5,name:pick.name,area:pick.area});
+}
+function searchPlaces(){
+  const q=query.normalize('NFC').trim().replace(/\s+/g,' ');
+  if(q.length<2){$('placeQuery').focus();return}
+  readTask(async current=>{
+    const bias=inIndia(loc)?loc:recentPlaces()[0];
+    const params={q};
+    if(bias)Object.assign(params,{lat:bias.lat.toFixed(1),lon:bias.lon.toFixed(1)});
+    const {places:list}=await api('place?'+new URLSearchParams(params));
+    if(!current())return;
+    return ()=>{
+      found=(Array.isArray(list)?list:[]).filter(p=>inIndia(p)&&typeof p.name==='string'&&p.name);
+      render(false);
+      (document.querySelector('.found button')||$('placeQuery')).focus();
+    };
+  });
+}
+// A small OpenStreetMap tile viewer: the pin stays in the middle and the map moves under it.
+const TILE=256;
+const world=z=>TILE*2**z;
+function project({lat,lon},z){
+  const s=Math.sin(Math.max(-85,Math.min(85,lat))*Math.PI/180);
+  return {x:(lon+180)/360*world(z),y:(0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*world(z)};
+}
+function unproject(x,y,z){
+  const n=Math.PI-2*Math.PI*y/world(z);
+  return {lat:Math.atan(Math.sinh(n))*180/Math.PI,lon:x/world(z)*360-180};
+}
+let mapTiles=new Map(),nameTimer=0,wheelAt=0,pinch=0;
+const pointers=new Map(),names=new Map();
+function drawMap(){
+  const box=$('mapView');
+  if(!box||!pick)return;
+  const w=box.clientWidth,h=box.clientHeight,z=pick.zoom,n=2**z;
+  const c=project(pick,z);
+  const left=c.x-w/2,top=c.y-h/2;
+  const keep=new Set();
+  for(let ty=Math.max(0,Math.floor(top/TILE));ty<=Math.min(n-1,Math.floor((top+h)/TILE));ty++){
+    for(let tx=Math.floor(left/TILE);tx<=Math.floor((left+w)/TILE);tx++){
+      const key=`${z}/${tx}/${ty}`;
+      keep.add(key);
+      let img=mapTiles.get(key);
+      if(!img){
+        img=new Image();
+        img.alt='';img.draggable=false;img.decoding='async';
+        img.referrerPolicy='strict-origin-when-cross-origin';
+        img.src=`https://tile.openstreetmap.org/${z}/${(tx%n+n)%n}/${ty}.png`;
+        mapTiles.set(key,img);
+        $('tiles').append(img);
+      }
+      img.style.transform=`translate(${Math.round(tx*TILE-left)}px,${Math.round(ty*TILE-top)}px)`;
+    }
+  }
+  for(const [key,img] of mapTiles)if(!keep.has(key)){img.remove();mapTiles.delete(key)}
+}
+function panMap(dx,dy){
+  const z=pick.zoom,c=project(pick,z);
+  const p=unproject(c.x-dx,Math.max(0,Math.min(world(z),c.y-dy)),z);
+  Object.assign(pick,{lat:p.lat,lon:(p.lon+540)%360-180,name:'',area:''});
+  clearTimeout(nameTimer);
+  drawMap();
+}
+function zoomMap(step){
+  const zoom=Math.max(4,Math.min(19,pick.zoom+step));
+  if(zoom===pick.zoom)return;
+  pick.zoom=zoom;
+  drawMap();
+}
+function placeName({lat,lon}){
+  const key=lat.toFixed(3)+','+lon.toFixed(3);
+  if(!names.has(key)){
+    const lookup=api('place?'+new URLSearchParams({lat:lat.toFixed(3),lon:lon.toFixed(3)})).then(r=>{
+      const p=Array.isArray(r.places)?r.places[0]:null;
+      return typeof p?.name==='string'&&p.name?{name:p.name,area:typeof p.area==='string'?p.area:''}:null;
+    });
+    lookup.catch(()=>names.delete(key));
+    names.set(key,lookup);
+  }
+  return names.get(key);
+}
+function showPlaceName(){
+  const label=$('placeName');
+  if(!label)return;
+  if(!inIndia(pick))label.textContent=problems.outside[lang];
+  else if(pick.name)label.innerHTML=`<bdi>${text(pick.name)}</bdi>${pick.area?`<small><bdi>${text(pick.area)}</bdi></small>`:''}`;
+  else label.textContent=pick.zoom<12?tr('దగ్గరగా చూసి పిన్ పెట్టండి','पास से देखकर पिन रखें','Zoom in and place the pin'):'…';
+}
+function lookName(){
+  clearTimeout(nameTimer);
+  showPlaceName();
+  if(pick.name||!inIndia(pick)||pick.zoom<12)return;
+  const at=pick,{lat,lon}=pick;
+  const same=()=>pick===at&&at.lat===lat&&at.lon===lon&&page==='map';
+  nameTimer=setTimeout(()=>placeName({lat,lon}).then(p=>{
+    if(!same())return;
+    if(p)Object.assign(at,p);
+    else $('placeName').textContent=placeLabel(null);
+    if(p)showPlaceName();
+  }).catch(()=>{if(same())$('placeName').textContent=placeLabel(null)}),700);
+}
+function showMap(){
+  mapTiles=new Map();
+  pointers.clear();
+  const box=$('mapView');
+  drawMap();
+  lookName();
+  box.onpointerdown=e=>{
+    if(e.target.closest('button,a'))return;
+    box.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    pinch=0;
+  };
+  box.onpointermove=e=>{
+    const last=pointers.get(e.pointerId);
+    if(!last)return;
+    if(pointers.size===1)panMap(e.clientX-last.x,e.clientY-last.y);
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size===2){
+      const [a,b]=[...pointers.values()];
+      const d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(!pinch)pinch=d;
+      else if(d/pinch>1.5){zoomMap(1);pinch=d}
+      else if(d/pinch<0.67){zoomMap(-1);pinch=d}
+    }
+  };
+  box.onpointerup=box.onpointercancel=e=>{
+    if(!pointers.delete(e.pointerId))return;
+    pinch=0;
+    if(!pointers.size)lookName();
+  };
+  box.onwheel=e=>{
+    e.preventDefault();
+    if(e.timeStamp-wheelAt<250)return;
+    wheelAt=e.timeStamp;
+    zoomMap(e.deltaY<0?1:-1);
+    lookName();
+  };
+  box.ondblclick=e=>{if(!e.target.closest('button,a')){zoomMap(1);lookName()}};
+  box.onkeydown=e=>{
+    const step={ArrowLeft:[80,0],ArrowRight:[-80,0],ArrowUp:[0,80],ArrowDown:[0,-80]}[e.key];
+    if(step)panMap(...step);
+    else if(e.key==='+'||e.key==='=')zoomMap(1);
+    else if(e.key==='-')zoomMap(-1);
+    else return;
+    e.preventDefault();
+    lookName();
+  };
+}
+addEventListener('resize',()=>{if(page==='map')drawMap()});
+const mapHere=()=>readTask(async current=>{
+  const position=await locate();
+  if(!current())return;
+  return ()=>{
+    Object.assign(pick,{...position,zoom:Math.max(pick.zoom,17),name:'',area:''});
+    drawMap();
+    lookName();
+  };
 });
 function savePosts(list){
   store.set('mine',list);
@@ -1033,12 +1297,12 @@ async function loadMine(){
 }
 const openMine=()=>readTask(async()=>{
   const list=await loadMine();
-  return ()=>{mineJobs=list;go('mine',{},page==='start'?'push':'replace')};
+  return ()=>{mineJobs=list;go('mine',{},['mine','live'].includes(page)?'replace':'push')};
 });
 function hear(action,b){
   if(page==='jobs'){
     const j=jobs[idx];
-    return {hearJob:[j.work,'n'+j.people,j.when],hearPlace:[kmKey(j.km),'dir'],hearPay:payKeys(j.pay),hearSafe:['safe','first']}[action];
+    return {hearJob:[j.work,'n'+j.people,j.when],hearPlace:[kmKey(j.km),'dir'].filter(Boolean),hearPay:payKeys(j.pay),hearSafe:['safe','first']}[action];
   }
   if(page==='mine'){
     const m=mineJobs.find(x=>x.id===b.dataset.id);
@@ -1104,7 +1368,16 @@ $('choices').onclick=e=>{
   else if(a==='payok')checkAmount();
   else if(a==='today'||a==='tomorrow')go('place',{when:a});
   else if(a==='locate')role==='W'?findJobs('push'):employerPlace();
-  else if(a==='again')findJobs('replace');
+  else if(a==='search')searchPlaces();
+  else if(a==='foundPlace'&&found?.[b.dataset.index])openMap({...found[b.dataset.index],zoom:16});
+  else if(a==='recentPlace'&&recentPlaces()[b.dataset.index])choosePlace(recentPlaces()[b.dataset.index]);
+  else if(a==='pickMap')chooseOnMap();
+  else if(a==='zoomIn'||a==='zoomOut'){zoomMap(a==='zoomIn'?1:-1);lookName()}
+  else if(a==='mapHere')mapHere();
+  else if(a==='confirmPlace')confirmPlace();
+  else if(a==='changePlace'){found=null;query='';revisit('place')}
+  else if(a==='farther')searchAt(loc,'replace',RADII.at(-1));
+  else if(a==='again')searchAt(!loc||loc.gps?'gps':loc,'replace',radius);
   else if(/^d\d$/.test(a)||a==='erase')press(a);
   else if(a==='send')postJob();
   else if(a==='edit')revisit('trade');
@@ -1132,6 +1405,7 @@ $('choices').onclick=e=>{
 document.addEventListener('keydown',e=>{
   if(busy||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.key!=='Enter')return;
   if(page==='amount'&&e.target===$('amount'))checkAmount();
+  else if(page==='place'&&e.target===$('placeQuery'))searchPlaces();
   else if(page==='profile'&&e.target===$('fullName'))$('mobileNumber').focus();
   else if(page==='profile'&&e.target===$('mobileNumber'))saveProfile();
   else return;
