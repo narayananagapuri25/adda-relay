@@ -1,11 +1,9 @@
 // Adda Relay API. Runs as a Cloudflare Pages Function with a D1 database bound as DB.
-export const WORK = ['labour', 'build', 'mason', 'paint', 'farm', 'move', 'clean', 'domestic', 'fix'];
+export const WORK = ['labour', 'build', 'mason', 'paint', 'farm', 'garden', 'move', 'clean', 'domestic', 'fix'];
 export const PEOPLE = [1, 2, 3, 4, 5, 6, 8, 10];
 export const MAX_PAY = 99_999;
 export const MAX_DAYS = 30;
 export const LANGS = ['te', 'hi', 'en'];
-// Only place lookups are limited, because they use free OpenStreetMap geocoders that ask for light use.
-export const LIMITS = { place: 300 };
 export const RADII_KM = [10, 25, 50];
 export const RADIUS_KM = 25;
 export const ALERT_KM = 25;
@@ -33,6 +31,7 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS jobs_find ON jobs(status, day, lat)',
   'CREATE INDEX IF NOT EXISTS jobs_phone ON jobs(phone, status)',
   'CREATE INDEX IF NOT EXISTS jobs_day ON jobs(day)',
+  // Keep cleanup compatible with daily counters left by older deployments.
   'CREATE TABLE IF NOT EXISTS hits(key TEXT PRIMARY KEY, count INTEGER NOT NULL, day TEXT NOT NULL)',
   'CREATE INDEX IF NOT EXISTS hits_day ON hits(day)',
   'CREATE TABLE IF NOT EXISTS reports(job_id TEXT NOT NULL, who TEXT NOT NULL, PRIMARY KEY(job_id, who))',
@@ -69,6 +68,7 @@ const WORK_TEXT = {
   mason: ['తాపీ మేస్త్రీ', 'राजमिस्त्री', 'Mason'],
   paint: ['పెయింటింగ్', 'पुताई', 'Painting'],
   farm: ['వ్యవసాయ పని', 'खेती का काम', 'Farm work'],
+  garden: ['తోట పని', 'बागवानी', 'Gardening'],
   move: ['లోడింగ్, సామాను మోత', 'लोडिंग, सामान ढुलाई', 'Loading & moving'],
   clean: ['శుభ్రం చేయడం', 'सफ़ाई', 'Cleaning'],
   domestic: ['ఇంటి పని', 'घर का काम', 'House help'],
@@ -200,16 +200,6 @@ async function readBody(request, max = MAX_BODY) {
 async function visitor(request, env, today) {
   const ip = request.headers.get('cf-connecting-ip') || 'local';
   return sha256(`${env.SALT || 'adda-relay'}|${today}|${ip}`);
-}
-
-async function limit(db, action, who, today) {
-  const row = await db
-    .prepare(
-      'INSERT INTO hits(key, count, day) VALUES(?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = count + 1 RETURNING count',
-    )
-    .bind(`${action}:${who}`, today)
-    .first();
-  if (row.count > LIMITS[action]) throw new Problem(429, 'limit');
 }
 
 function cleanup(db, today) {
@@ -345,7 +335,7 @@ async function geocodeOsm(query) {
   return list;
 }
 
-async function findPlace(db, request, env, url, today) {
+async function findPlace(env, url) {
   const q = (url.searchParams.get('q') || '').normalize('NFC').trim().replace(/\s+/g, ' ');
   const hasPoint = url.searchParams.has('lat') || url.searchParams.has('lon');
   const lat = Number(url.searchParams.get('lat'));
@@ -353,7 +343,6 @@ async function findPlace(db, request, env, url, today) {
   if (hasPoint && !inIndia(lat, lon)) throw new Problem(400, 'where');
   if (!q && !hasPoint) throw new Problem(400, 'bad');
   if (q && (q.length < 2 || q.length > 80)) throw new Problem(400, 'bad');
-  await limit(db, 'place', await visitor(request, env, today), today);
   const query = q ? { q } : {};
   // Reverse lookups need ~100 m; search bias only needs ~10 km. Rounding also improves caching.
   if (hasPoint) Object.assign(query, q
@@ -741,6 +730,10 @@ export async function handle(request, env, now = Date.now(), waitUntil = () => {
       return json({ help: normalizePhone(env.HELP_PHONE), push });
     }
     if (!env.DB) throw new Problem(503, 'setup');
+    if (path === '/api/place') {
+      if (request.method !== 'GET') throw new Problem(405, 'method');
+      return await findPlace(env, url);
+    }
     const db = env.DB;
     const today = istDay(now);
     const tomorrow = istDay(now + DAY_MS);
@@ -754,10 +747,6 @@ export async function handle(request, env, now = Date.now(), waitUntil = () => {
       if (request.method === 'GET') return await listJobs(db, url, today, tomorrow);
       if (request.method === 'POST') return await postJob(db, request, today, tomorrow, now, waitUntil);
       throw new Problem(405, 'method');
-    }
-    if (path === '/api/place') {
-      if (request.method !== 'GET') throw new Problem(405, 'method');
-      return await findPlace(db, request, env, url, today);
     }
     if (path === '/api/mine') {
       if (request.method !== 'POST') throw new Problem(405, 'method');

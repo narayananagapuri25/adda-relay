@@ -79,8 +79,8 @@ Work is listed for today and tomorrow. Multi-day work stays in **My posted work*
 and **My accepted work** until its last day, but is no longer offered to new workers
 once its first day has passed.
 
-Work types: daily labour, building helper, mason, painting, farm work, loading &
-moving, cleaning, house help, repair work.
+Work types: daily labour, building helper, mason, painting, farm work, gardening,
+loading & moving, cleaning, house help, repair work.
 
 ## Sharing, poster and alerts
 
@@ -138,13 +138,12 @@ those on iPhone, use separate storage. Use the same installation for ongoing wor
   is created automatically alongside existing reservations. Older acceptances
   still count without a contact. Job and contact access ends when the last work
   day ends (India time); the next POST deletes expired jobs, contacts,
-  reservations, reports, counters and alerts.
+  reservations, reports and alerts.
 * Reporting removes the job from your results until you reload the app.
   Posts with 3 reports (each network counts once a day) are hidden for everyone.
-* There are no limits on posting, calling, accepting or sharing. Only place lookups
-  are limited, to 300 per network per day, because the free OpenStreetMap geocoders
-  ask for light use. That counter uses a one-way daily hash of the network address,
-  deleted the next day.
+* Adda Relay has no daily usage quotas per phone or network, including for place
+  searches and map pin lookups. Place results are cached to reduce requests to the
+  free geocoders. Hosting and map service quotas still apply.
 * Alerts are sent with standard Web Push (VAPID, `aes128gcm` encryption) only to the
   push services of Chrome/Android, Edge/Windows, Firefox and Apple. Messages contain
   only the work type, people, pay, days, day, distance and job link.
@@ -171,7 +170,7 @@ existing alert stop working until the user turns it on again.
 5. Optional **Settings → Variables and secrets**:
    * `HELP_PHONE` — a 10-digit Indian mobile number for the *Call a helper* button.
    * `SALT` (secret) — any long random text, used for the daily network hashes that
-     limit place lookups and count each report once.
+     prevent duplicate reports on the same job.
 6. **Deployments → Retry deployment** so the binding takes effect. The site is live at
    `https://<project>.pages.dev`. Every push to `main` redeploys automatically.
 

@@ -154,7 +154,29 @@ test('a worker searches an area, sees their own post marked, looks farther and c
   assert.match(await p.locator('.recent').innerText(), /Dilsukhnagar/);
 });
 
-test('an employer moves the map pin and posts at the chosen place', async t => {
+test('a worker can find gardening in all three languages and share the matching job', async t => {
+  const { p, tap, heading } = await open(t);
+  const job = { id: 'garden1', work: 'garden', people: 1, pay: 700, days: 1, when: 'today', km: 1, lat: 17.48, lon: 78.41 };
+  await p.route('**/api/jobs?*', route => route.fulfill({ json: { jobs: [job] } }));
+  await p.evaluate(() => { window.open = url => { window.shared = url; }; });
+  await tap('Find work');
+  for (const [language, name] of [['తెలుగు', 'తోట పని'], ['हिन्दी', 'बागवानी'], ['English', 'Gardening']]) {
+    await tap(language);
+    await p.getByRole('button', { name, exact: true }).waitFor();
+  }
+  await tap('Gardening');
+  const search = p.waitForRequest('**/api/jobs?*');
+  await p.locator('[data-action="locate"]').tap();
+  await heading('Work near you · 1/1');
+  assert.equal(new URL((await search).url()).searchParams.get('work'), 'garden');
+  assert.match(await p.locator('[data-action="hearJob"]').innerText(), /Gardening/);
+  await tap('WhatsApp');
+  const message = new URL(await p.evaluate(() => window.shared)).searchParams.get('text');
+  assert.match(message, /^Work available: Gardening · 1 person · ₹700 a day/);
+  assert.ok(message.endsWith('\nhttp://localhost/?job=garden1'));
+});
+
+test('an employer moves the map pin and posts gardening at the chosen place', async t => {
   const { p, tap, heading } = await open(t);
   await p.evaluate(() => localStorage.setItem('adda.recent', JSON.stringify([{ name: 'Ameerpet', area: 'Hyderabad', lat: 17.4375, lon: 78.4482 }])));
   await p.route('**/api/place?*', route => route.fulfill({ json: { places: [{ name: 'Begumpet', area: 'Hyderabad', lat: 17.44, lon: 78.46 }] } }));
@@ -164,7 +186,7 @@ test('an employer moves the map pin and posts at the chosen place', async t => {
     route.fulfill({ status: 201, json: { id: posted.id, token: posted.token } });
   });
   await tap('Post work');
-  await tap('Painting');
+  await tap('Gardening');
   await tap('2');
   await p.locator('[data-action="pay800"]').tap();
   await p.getByRole('button', { name: /^Today/ }).tap();
@@ -185,6 +207,7 @@ test('an employer moves the map pin and posts at the chosen place', async t => {
   await p.waitForTimeout(700);
   await tap('Send');
   await heading('Your work is live');
+  assert.equal(posted.work, 'garden');
   assert.equal(posted.lat, 17.4375);
   assert.ok(Math.abs(posted.lon - (78.4482 + 100 * 360 / (256 * 2 ** 14))) < 1e-4, String(posted.lon));
   await p.goBack();

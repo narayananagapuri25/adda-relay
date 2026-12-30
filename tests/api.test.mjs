@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { handle, istDay, normalizePhone, encryptPush, LIMITS, MAX_MINE } from '../src/api.js';
+import { handle, istDay, normalizePhone, encryptPush, MAX_MINE } from '../src/api.js';
 import { LocalD1 } from '../tools/d1-sqlite.mjs';
 
 const NOW = Date.UTC(2026, 5, 10, 2, 0); // 07:30 IST on 10 June 2026
@@ -61,6 +61,18 @@ test('employer posts and a nearby worker sees the job without the phone number',
   assert.ok(!JSON.stringify(near.body).includes('9876543210'));
   assert.deepEqual((await call('GET', '/api/jobs?lat=17.49&lon=78.42&work=clean')).body.jobs, []);
   assert.deepEqual((await call('GET', '/api/jobs?lat=17.76&lon=78.42')).body.jobs, [], 'about 30 km away');
+});
+
+test('gardening posts appear in all work and filter separately from farm work and house help', async () => {
+  const { call } = setup();
+  for (const work of ['farm', 'garden', 'domestic']) {
+    assert.equal((await call('POST', '/api/jobs', job({ work }))).status, 201);
+  }
+  const nearby = '/api/jobs?lat=17.49&lon=78.42';
+  const all = (await call('GET', nearby)).body.jobs;
+  assert.deepEqual(all.map(j => j.work).sort(), ['domestic', 'farm', 'garden']);
+  const garden = await call('GET', nearby + '&work=garden');
+  assert.deepEqual(garden.body.jobs, all.filter(j => j.work === 'garden'));
 });
 
 test('custom daily pay is the same for nearby workers and the employer, including both limits', async () => {
@@ -419,7 +431,7 @@ test('workers search 25 km by default and can look up to 50 km', async () => {
   assert.equal((await call('GET', '/api/jobs?lat=17.76&lon=78.42&km=500')).status, 400);
 });
 
-test('place search and reverse lookup go through a rate-limited geocoder', async () => {
+test('place search and reverse lookup validate input and round coordinates before geocoding', async () => {
   const { call, env } = setup();
   const asked = [];
   env.GEOCODER = async (query) => {
@@ -438,9 +450,20 @@ test('place search and reverse lookup go through a rate-limited geocoder', async
   }
   assert.equal((await call('POST', '/api/place?q=Uppal', {})).status, 405);
   assert.deepEqual((await call('GET', '/api/place?q=down')).body, { error: 'noplace' });
-  const other = { ip: '10.0.0.9' };
-  for (let i = 0; i < LIMITS.place; i++) await call('GET', '/api/place?q=Uppal', undefined, other);
-  assert.deepEqual((await call('GET', '/api/place?q=Uppal', undefined, other)).body, { error: 'limit' });
+});
+
+test('a shared network can keep searching and moving the pin after 300 lookups in one day', async () => {
+  const { call, env } = setup();
+  const place = { name: 'Uppal', ...HYD };
+  env.GEOCODER = async () => [place];
+  for (let i = 0; i < 300; i++) {
+    assert.equal((await call('GET', '/api/place?q=Uppal')).status, 200);
+  }
+  for (const query of ['q=Uppal', 'lat=17.485&lon=78.414']) {
+    const result = await call('GET', `/api/place?${query}`);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body.places, [place]);
+  }
 });
 
 test('the OpenStreetMap geocoder keeps Indian places and falls back from Photon to Nominatim', async (t) => {
@@ -566,6 +589,12 @@ test('work alerts reach nearby subscribers only, encrypted and signed, and dead 
   assert.equal(english.body, 'Farm work · 1 person · ₹12,500 a day · Tomorrow · 3 km');
   const left = (await env.DB.prepare('SELECT endpoint FROM alerts ORDER BY endpoint').all()).results.map((r) => r.endpoint);
   assert.deepEqual(left, [endpoint('far'), endpoint('poster')], 'gone subscription removed');
+
+  sent.length = 0;
+  await call('POST', '/api/jobs', job({ work: 'garden' }));
+  await settle();
+  assert.deepEqual(sent.map(s => s.url), [endpoint('poster')]);
+  assert.match((await poster.open(sent[0].init.body)).body, /^Gardening · /);
 
   assert.deepEqual((await call('POST', '/api/alerts/off', { endpoint: endpoint('poster') })).body, { ok: true });
   await call('POST', '/api/alerts/off', {}, { now: NOW + 31 * DAY });
