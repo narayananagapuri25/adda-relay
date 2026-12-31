@@ -278,10 +278,11 @@ inline script and style.
 ## Private admin dashboard
 
 `/admin` is a separate, read-only Pages Function in the same project. There is no
-admin link in the ordinary app. Without both a valid
-`ADDA_ADMIN_EMAIL` and an `ADDA_ADMIN_PASSCODE` of at least 16 characters the
-route returns 404. There are no default credentials. Use a unique passphrase or
-a password manager. Set both in Cloudflare **Settings → Variables and secrets**
+admin link in the ordinary app. Without a valid `ADDA_ADMIN_EMAIL` and a
+nonblank `ADDA_ADMIN_PASSCODE`, the route returns 404. There are no default
+credentials. A six-digit code works, including leading zeros. The passcode
+must match exactly. Prefer a longer, unique passphrase because short codes are
+easier to guess. Set both in Cloudflare **Settings → Variables and secrets**
 as encrypted production secrets and redeploy for changes to take effect.
 
 To try it locally with dummy data, use a fresh PowerShell window in this folder.
@@ -289,7 +290,7 @@ Enter an email as the username and a strong, unique passcode in the private prom
 Do not put them in source files, command history or chat.
 
 ```powershell
-$admin = Get-Credential -Message 'Choose the admin email and a private passcode (16+ characters)'
+$admin = Get-Credential -Message 'Choose the admin email and a private passcode'
 if (!$admin) { throw 'Admin setup cancelled' }
 try {
   $env:ADDA_ADMIN_EMAIL = $admin.UserName

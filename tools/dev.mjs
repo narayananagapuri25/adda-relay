@@ -20,7 +20,7 @@ const { ADDA_ADMIN_EMAIL, ADDA_ADMIN_PASSCODE } = process.env;
 const env = { DB: db, HELP_PHONE: process.env.HELP_PHONE || '', SALT: 'dev', ADDA_ADMIN_EMAIL, ADDA_ADMIN_PASSCODE };
 const localOnly = Boolean(ADDA_ADMIN_EMAIL || ADDA_ADMIN_PASSCODE);
 if (localOnly && !adminConfigured(env)) {
-  console.warn('Admin disabled: set a valid ADDA_ADMIN_EMAIL and an ADDA_ADMIN_PASSCODE of at least 16 characters.');
+  console.warn('Admin disabled: set a valid ADDA_ADMIN_EMAIL and a nonblank ADDA_ADMIN_PASSCODE.');
 }
 const types = {
   '.html': 'text/html; charset=utf-8',

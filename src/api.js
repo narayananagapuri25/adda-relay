@@ -162,7 +162,7 @@ function contactName(value) {
 
 export function adminConfigured({ ADDA_ADMIN_EMAIL: email, ADDA_ADMIN_PASSCODE: passcode }) {
   return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
-    typeof passcode === 'string' && passcode.trim().length >= 16;
+    typeof passcode === 'string' && passcode.trim() !== '';
 }
 
 const inIndia = (lat, lon) =>

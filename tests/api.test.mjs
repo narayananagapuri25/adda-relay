@@ -71,8 +71,21 @@ test('the admin view is off by default and reads no data until the owner signs i
   assert.equal(empty.status, 200);
   assert.deepEqual(await empty.json(), { validForMs: 600000, users: [] });
   assert.equal((await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE type='table'").first()).n, 0);
-  env.ADDA_ADMIN_PASSCODE = 'too short';
-  assert.equal((await signIn()).status, 404);
+  for (const passcode of ['', ' \t ']) {
+    env.ADDA_ADMIN_PASSCODE = passcode;
+    assert.equal((await page()).status, 404);
+    assert.equal((await signIn({ passcode })).status, 404);
+  }
+});
+
+test('short admin passcodes must match exactly, including leading zeros', async () => {
+  const { env } = setup();
+  const signIn = adminClient(env);
+  for (const passcode of ['012345', 'x']) {
+    env.ADDA_ADMIN_PASSCODE = passcode;
+    assert.equal((await signIn({ passcode: passcode.slice(1) })).status, 401);
+    assert.equal((await signIn({ passcode })).status, 200);
+  }
 });
 
 test('the admin cooldown is temporary and does not limit work or create login records', async () => {
