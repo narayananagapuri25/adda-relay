@@ -1,5 +1,5 @@
 // Generated into public/sw.js by tools/build.py.
-const BUILD = '15de90d601';
+const BUILD = '5480242993';
 const PAGES = 'adda-pages-' + BUILD;
 const SOUNDS = 'adda-audio';
 const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png'];

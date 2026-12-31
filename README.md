@@ -269,6 +269,8 @@ built page with simulated responses, without contacting production, and cover
 navigation, posting multi-day work, group bookings, payment locks and Undo,
 withdrawals, deletion, cancellation notices, shared job links, the poster,
 offline recovery, registration, logout, account switching and the admin view.
+At 320 × 568, the tests also check that the place search hint fits and the safety
+notice, Call and Accept work are visible together in all three languages.
 
 Edit the page in [`src/index.html`](src/index.html) and the service worker in
 [`src/sw.js`](src/sw.js), then run the build. Never edit the generated files in

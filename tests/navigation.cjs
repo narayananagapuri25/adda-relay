@@ -409,6 +409,47 @@ test('a worker searches an area, sees their own post marked, looks farther and c
   assert.match(await p.locator('.recent').innerText(), /Dilsukhnagar/);
 });
 
+test('small phones show the complete place search hint in each language', async t => {
+  const { p, tap } = await open(t);
+  await p.setViewportSize({ width: 320, height: 568 });
+  await tap('Find work');
+  await tap('All work');
+  for (const language of ['తెలుగు', 'हिन्दी', 'English']) {
+    await tap(language);
+    const fits = await p.locator('#placeQuery').evaluate(input => {
+      const style = getComputedStyle(input);
+      const text = document.createElement('canvas').getContext('2d');
+      text.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      // Reserve one em for the native search clear button.
+      const space = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - parseFloat(style.fontSize);
+      return input.placeholder.length > 0 && text.measureText(input.placeholder).width <= space;
+    });
+    assert.ok(fits, `${language} search hint is clipped`);
+  }
+});
+
+test('small phones show the safety notice, Call and Accept work without scrolling', async t => {
+  const { p, tap, heading } = await open(t);
+  await p.setViewportSize({ width: 320, height: 568 });
+  const job = { id: 'garden1', work: 'garden', people: 2, pay: 800, days: 2, when: 'today', km: 1.5, lat: 17.48, lon: 78.41 };
+  await p.route('**/api/jobs?*', route => route.fulfill({ json: { jobs: [job] } }));
+  await p.evaluate(() => store.set('recent', [{ name: 'Dilsukhnagar', lat: 17.369, lon: 78.526 }]));
+  await tap('Find work');
+  await tap('All work');
+  await tap('Dilsukhnagar');
+  await heading('Work near you');
+  for (const language of ['తెలుగు', 'हिन्दी', 'English']) {
+    await tap(language);
+    for (const action of ['hearSafe', 'call', 'accept']) {
+      const box = await p.locator(`[data-action="${action}"]`).boundingBox();
+      assert.ok(box && box.height >= 44 && box.y >= 0 && box.y + box.height <= p.viewportSize().height,
+        `${language} ${action} should be visible and easy to tap`);
+    }
+  }
+  await tap('Accept work');
+  await heading('Agreed with the employer?');
+});
+
 test('a worker can find gardening in all three languages and share the matching job', async t => {
   const { p, tap, heading } = await open(t);
   const job = { id: 'garden1', work: 'garden', people: 1, pay: 700, days: 1, when: 'today', km: 1, lat: 17.48, lon: 78.41 };

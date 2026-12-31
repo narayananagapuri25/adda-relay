@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-t7GQV7B9WXtMB2kh/n6+399qejLj2FjFG0OEc9Cg/0c='; style-src 'sha256-EBHpAs5Zf7M9OdRQQo+OWNcI+PziqnyTBVyLwQoeN10='; img-src 'self' https://tile.openstreetmap.org; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-icDlLDQNwI9R7MVu4tTDRIep4VTCO3MYybSxKUAjSms='; style-src 'sha256-kcIP6HpivEgc1MRJYV23NmTK2vpmEw9ZRDYHZXh4ugw='; img-src 'self' https://tile.openstreetmap.org; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()

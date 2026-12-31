@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#086145">
 <meta name="description" content="Free daily work near you. Workers and employers at the morning adda, in Telugu, Hindi and English, by voice and pictures.">
-<meta name="build" content="15de90d601">
+<meta name="build" content="5480242993">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -189,6 +189,11 @@ a{color:#075540}
 @media(max-width:560px){html,body{background:var(--cream)}.app{margin:0;border-radius:0;box-shadow:none;min-height:min(100svh,710px);padding:max(12px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));gap:12px}.langs{gap:6px}.choice .art{width:35%}.langs button{font-size:.95rem}.choice{gap:10px}.nums{gap:6px}.price{font-size:1.35rem}.note{font-size:.76rem;min-width:36px}.actions button{gap:5px}}
 @media(max-height:715px),(max-width:355px){.app{gap:8px;padding:9px 10px 12px;min-height:0}.brand{font-size:1rem}#free{font-size:.74rem}.langs button{font-size:.88rem;min-height:46px}.tools button,#sound,.foot button{min-height:50px;padding:5px}#sound{font-size:1rem}#back,#home{min-width:48px}h1{font-size:1.22rem}main,#choices,.grid,.prices{gap:8px}.tile{min-height:103px;font-size:1rem}.tile .art{height:64px}.choice{min-height:92px;font-size:1.16rem}.choice .art{max-height:100px}.choice .next{width:20px}.nums .art{height:80px}.nums.more button{min-height:50px;font-size:1.3rem}.price{min-height:72px;font-size:1.2rem;gap:3px}.slip{padding:4px}.slip button{font-size:.99rem;padding:4px;gap:6px;min-height:45px}.slip small{font-size:.79rem}.slip .art{width:41px;height:39px}.big{font-size:1.36rem}.actions button{font-size:1rem;min-height:55px}.actions svg{width:25px;height:25px}.end .art{height:84px}.end{padding:7px}.dial{min-height:52px;font-size:1.45rem}.keys button{min-height:48px;font-size:1.5rem}.safe{min-height:44px;font-size:.9rem}}
 @media(max-height:715px),(max-width:355px){.trades .tile{min-height:98px;font-size:.86rem}.trades .tile .art{height:54px}.stepper button,.stepper input,.stepper output{min-height:58px;font-size:1.8rem}}
+@media(max-width:560px) and (max-height:650px){
+  .jobOffer .app,.jobOffer main,.jobOffer #choices{gap:5px}
+  .jobOffer .where,.jobOffer .slip button,.jobOffer .safe{padding-block:2px;line-height:1.25}
+  .jobOffer .actions button,.jobOffer .accept{min-height:48px;padding-block:4px}
+}
 @media(max-height:780px){.app{margin-block:0}}
 @media(prefers-reduced-motion:reduce){button:active{transform:none}}
 @media print{
@@ -1060,10 +1065,11 @@ function view(){
     case 'place':{
       const recent=recentPlaces();
       const label=tr('ఊరు, ప్రాంతం లేదా గుర్తు పేరు','इलाका, गाँव या पहचान की जगह','Area, village or landmark');
+      const hint=tr('ఊరు, ప్రాంతం','इलाका या गाँव','Area or village');
       return [role==='W'?tr('ఎక్కడ పని కావాలి?','कहाँ काम चाहिए?','Where do you want work?'):tr('పని చోటు','काम की जगह','Where is the work?'),
         button('locate','choice aqua',art('pin')+`<span>${role==='W'?tr('నా దగ్గర పని చూపించు','मेरे पास का काम दिखाओ','Show work near me'):tr('నేను పని చోటులో ఉన్నాను','मैं काम की जगह पर हूँ','I am at the work place')}<small>${tr('ఫోన్ లొకేషన్ వాడుతుంది','फ़ोन की लोकेशन से','Uses phone location')}</small></span>`+svg('next','next'))+
         `<p class="or">${tr('లేదా చోటు వెతకండి','या जगह खोजें','or search for the place')}</p>`+
-        `<div class="search"><input id="placeQuery" type="search" enterkeyhint="search" autocomplete="off" maxlength="80" dir="auto" aria-label="${label}" placeholder="${label}">${button('search','yes',svg('find'),` aria-label="${tr('వెతుకు','खोजें','Search')}"`)}</div>`+
+        `<div class="search"><input id="placeQuery" type="search" enterkeyhint="search" autocomplete="off" maxlength="80" dir="auto" aria-label="${label}" placeholder="${hint}">${button('search','yes',svg('find'),` aria-label="${tr('వెతుకు','खोजें','Search')}"`)}</div>`+
         (found?found.length?`<div class="found">${found.map((p,i)=>placeButton('foundPlace',p,i)).join('')}</div>`:
           `<p class="hint">${tr('ఏ చోటూ దొరకలేదు. వేరే పేరు రాయండి లేదా మ్యాప్‌లో ఎంచుకోండి.','कोई जगह नहीं मिली। दूसरा नाम लिखें या नक्शे पर चुनें।','No place found. Try another name or use the map.')}</p>`:'')+
         (recent.length&&!found?`<p class="or">${tr('ఇంతకు ముందు ఎంచుకున్నవి','पहले चुनी जगहें','Recent places')}</p><div class="found">${recent.map((p,i)=>placeButton('recentPlace',p,i,'recent')).join('')}</div>`:'')+
@@ -1347,6 +1353,7 @@ function render(focus=true){
   $('help').innerHTML=svg('phone')+tr('సహాయం కావాలి','मदद चाहिए','I need help');
   $('help').parentElement.hidden=page==='help';
   const [question,body]=view();
+  document.body.classList.toggle('jobOffer',page==='jobs'&&!jobs[idx].mine);
   $('question').textContent=question;
   $('choices').innerHTML=body;
   if(page==='login'){
