@@ -1,21 +1,25 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { timingSafeEqual } = require('node:crypto');
+const { readFile } = require('node:fs/promises');
 const { join } = require('node:path');
+const { runInNewContext } = require('node:vm');
 const { chromium } = require('playwright');
 
 let browser;
 before(async () => { browser = await chromium.launch(); });
 after(async () => { await browser?.close(); });
 
-async function open(t, { url = 'http://localhost/', setup } = {}) {
-  const p = await browser.newPage({
+async function open(t, { url = 'http://localhost/', setup, initial = 'legacy' } = {}) {
+  const context = await browser.newContext({
     viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true, serviceWorkers: 'block',
     permissions: ['geolocation'], geolocation: { latitude: 17.48, longitude: 78.41 },
   });
+  const p = await context.newPage();
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
   t.after(async () => {
-    await p.close();
+    await context.close();
     assert.deepEqual(errors, []);
   });
   p.setDefaultTimeout(4000);
@@ -26,16 +30,241 @@ async function open(t, { url = 'http://localhost/', setup } = {}) {
     if (path.startsWith('/audio/')) return route.fulfill({ body: '' });
     return route.abort();
   });
-  await p.addInitScript(() => {
-    localStorage.setItem('adda.lang', JSON.stringify('en'));
-    localStorage.setItem('adda.profile', JSON.stringify({ name: 'Example', phone: '9000000001' }));
-  });
+  await p.addInitScript(initial => {
+    if (!localStorage.getItem('adda.lang')) localStorage.setItem('adda.lang', JSON.stringify('en'));
+    if (initial === 'empty' || localStorage.getItem('adda.profile') !== null) return;
+    const user = { name: 'Example', phone: '9000000001' };
+    if (initial === 'registered') {
+      localStorage.setItem('adda.account.' + user.phone, JSON.stringify({ ...user, key: crypto.randomUUID(), registered: true }));
+      localStorage.setItem('adda.profile', JSON.stringify(user.phone));
+    } else localStorage.setItem('adda.profile', JSON.stringify(user));
+  }, initial);
   await setup?.(p);
   await p.goto(url);
   const tap = name => p.getByRole('button', { name, exact: true }).tap();
   const heading = name => p.getByRole('heading', { name }).waitFor();
   return { p, tap, heading };
 }
+
+test('a work alert opens the app, never the admin window, and admin reads bypass the offline cache', async () => {
+  const location = new URL('https://adda.test/');
+  const events = {}, calls = [];
+  const client = path => ({
+    url: location.origin + path, focus: async () => calls.push(path), postMessage: data => calls.push(data.job),
+  });
+  const windows = [client('/admin'), client('/')];
+  const self = {
+    addEventListener: (key, listener) => { events[key] = listener; },
+    clients: { matchAll: async () => windows, openWindow: async url => calls.push(url) },
+  };
+  runInNewContext(await readFile(join(__dirname, '..', 'public', 'sw.js'), 'utf8'), { location, self, URL });
+  for (const path of ['/admin', '/admin/']) {
+    events.fetch({ request: new Request(location.origin + path), respondWith: () => assert.fail('admin page cached') });
+  }
+  const data = { job: 'work123', url: '/?job=work123' };
+  const click = () => new Promise((resolve, reject) => events.notificationclick({
+    notification: { data, close() {} }, waitUntil: task => task.then(resolve, reject),
+  }));
+  await click();
+  assert.deepEqual(calls, ['/', data.job]);
+  windows.pop();
+  await click();
+  assert.equal(calls.at(-1), data.url);
+});
+
+test('the admin page clears a private snapshot on sign-out, timeout, leaving or going offline', async t => {
+  const { handleAdmin } = await import('../src/admin.js');
+  const env = { ADDA_ADMIN_EMAIL: 'admin@example.test', ADDA_ADMIN_PASSCODE: crypto.randomUUID() };
+  const url = 'http://localhost/admin';
+  const form = await handleAdmin(new Request(url), env, timingSafeEqual);
+  const html = await form.text();
+  const phone = '8000000022';
+  const { p } = await open(t, { url, setup: async page => {
+    await page.clock.install();
+    await page.route(url, route => route.request().method() === 'GET'
+      ? route.fulfill({ headers: Object.fromEntries(form.headers), body: html })
+      : route.fulfill({ json: {
+        validForMs: 600000, users: [['Example Team', 'Both', 1, 2, 1, phone]],
+      } }));
+  } });
+  const saved = await p.evaluate(() => JSON.stringify(localStorage));
+  const login = async () => {
+    await p.fill('#email', env.ADDA_ADMIN_EMAIL);
+    await p.fill('#passcode', env.ADDA_ADMIN_PASSCODE);
+    await p.click('#submit');
+    await p.getByText(phone).waitFor();
+    assert.deepEqual(await p.locator('thead th').allTextContents(),
+      ['Name', 'Role', 'Jobs posted', 'Jobs accepted', 'Jobs completed', 'Mobile number']);
+    assert.equal(await p.locator('tbody td').count(), 6);
+    assert.equal(await p.inputValue('#passcode'), '');
+    assert.equal(await p.evaluate(() => JSON.stringify(localStorage)), saved);
+    assert.equal(await p.evaluate(() => sessionStorage.length), 0);
+  };
+  const locked = async () => {
+    await p.locator('#login').waitFor();
+    assert.ok(!(await p.content()).includes(phone));
+  };
+  await locked();
+  await login();
+  await p.click('#out');
+  await locked();
+  await login();
+  await p.clock.fastForward(600001);
+  await locked();
+  await login();
+  await p.evaluate(() => dispatchEvent(new Event('pagehide')));
+  await locked();
+  await login();
+  await p.evaluate(() => dispatchEvent(new Event('offline')));
+  await locked();
+});
+
+test('reconnecting after an offline start restores help and alerts without a reload', async t => {
+  let requests = 0;
+  const { p, tap, heading } = await open(t, {
+    setup: page => page.route('**/api/config', route => ++requests === 1 ? route.abort('internetdisconnected')
+      : route.fulfill({ json: { help: '8000000044', push: 'example' } })),
+  });
+  await tap('I need help');
+  await heading('Help');
+  assert.equal(await p.locator('[data-action=helpcall]').count(), 0);
+  await p.evaluate(() => dispatchEvent(new Event('online')));
+  await p.locator('[data-action=helpcall]').waitFor();
+  assert.equal(await p.evaluate(() => !!pushKey), true);
+  await p.locator('#back').tap();
+  await heading('Hello, Example');
+});
+
+test('mobile login validates a new profile, reuses the pending key and keeps the login number fixed', async t => {
+  const { p, tap, heading } = await open(t, { initial: 'empty' });
+  const saves = [];
+  await p.route('**/api/profile', route => {
+    const data = route.request().postDataJSON();
+    if (!data.name) return route.fulfill({ json: { role: 'Both', posted: 2, accepted: 3, completed: 1 } });
+    saves.push(data);
+    if (saves.length === 1) return route.abort('internetdisconnected');
+    return route.fulfill({ json: { ok: true } });
+  });
+  await heading('Log in');
+  await p.fill('#mobileNumber', '123');
+  await tap('Continue');
+  await p.locator('#error', { hasText: '10-digit' }).waitFor();
+  await p.fill('#mobileNumber', '+91 90000 00021');
+  await p.press('#mobileNumber', 'Enter');
+  await heading('Create profile');
+  assert.match(await p.innerText('#sharing'), /app admin/);
+  await p.fill('#fullName', '123');
+  await p.press('#fullName', 'Enter');
+  await p.locator('#error', { hasText: 'letters' }).waitFor();
+  assert.deepEqual(saves, []);
+  await p.fill('#fullName', '  Test   Person  ');
+  await tap('Save profile');
+  await p.locator('#error', { hasText: 'No internet' }).waitFor();
+  await tap('Save profile');
+  await heading('Hello, Test Person');
+  assert.deepEqual(saves[1], { name: 'Test Person', phone: '9000000021', key: saves[0].key, consent: true });
+  await p.reload();
+  await heading('Hello, Test Person');
+  await p.locator('[data-action=editProfile]').tap();
+  await p.getByText('Both', { exact: true }).waitFor();
+  assert.deepEqual(await p.locator('#stats dd').allTextContents(), ['2', '3', '1']);
+  assert.equal(await p.locator('#mobileNumber').count(), 0);
+  await p.fill('#fullName', 'Edited Name');
+  await tap('Save profile');
+  await heading('Hello, Edited Name');
+  assert.deepEqual(saves[2], { ...saves[1], name: 'Edited Name' });
+  await p.locator('[data-action=editProfile]').tap();
+  await p.waitForTimeout(400);
+  await tap('Log out');
+  await heading('Log in');
+  await p.reload();
+  assert.equal(await p.inputValue('#mobileNumber'), '');
+  await p.fill('#mobileNumber', '9000000022');
+  await tap('Continue');
+  await heading('Create profile');
+  await p.goBack();
+  await p.fill('#mobileNumber', '9000000021');
+  await p.goForward();
+  await heading('Log in');
+  await tap('Continue');
+  await heading('Hello, Edited Name');
+  assert.equal(saves.length, 3, 'returning needs no registration or number lookup');
+});
+
+test('legacy work stays local until Save and is isolated from a second profile, including behind Back', async t => {
+  const saves = [];
+  const { p, tap, heading } = await open(t, { setup: async page => {
+    await page.route('**/api/profile', route => {
+      const data = route.request().postDataJSON();
+      if (data.name) saves.push(data);
+      return route.fulfill({ json: data.name ? { ok: true } : { role: 'New', posted: 0, accepted: 0, completed: 0 } });
+    });
+    await page.route('**/api/jobs/worker1/receipt', route => route.abort());
+    await page.addInitScript(() => {
+      if (localStorage.getItem('seeded')) return;
+      localStorage.setItem('seeded', 'true');
+      localStorage.setItem('adda.mine', JSON.stringify([{ id: 'owner01', token: 'owner-key', day: '2999-01-01' }]));
+      localStorage.setItem('adda.places', JSON.stringify([{ id: 'worker1', key: 'worker-key', day: '2999-01-01', work: 'farm', pay: 500 }]));
+      localStorage.setItem('adda.recent', JSON.stringify([{ name: 'Test Village', lat: 17.4, lon: 78.4 }]));
+    });
+  } });
+  await p.locator('[data-action=editProfile]').tap();
+  assert.equal(await p.inputValue('#fullName'), 'Example');
+  assert.deepEqual(saves, []);
+  await tap('Save profile');
+  await heading('Hello, Example');
+  await p.locator('[data-action=editProfile]').tap();
+  await p.waitForTimeout(400);
+  await tap('Log out');
+  await heading('Log in');
+  await p.goBack();
+  await heading('Log in');
+  assert.doesNotMatch(await p.locator('main').innerText(), /Example|Test Village|0001/);
+  await p.fill('#mobileNumber', '9000000002');
+  await tap('Continue');
+  await heading('Create profile');
+  assert.equal(await p.inputValue('#fullName'), '');
+  await p.fill('#fullName', 'Second');
+  await tap('Save profile');
+  await heading('Hello, Second');
+  assert.notEqual(saves[0].key, saves[1].key);
+  assert.equal(await p.locator('[data-action=mine],[data-action=myWork]').count(), 0);
+  assert.deepEqual(await p.evaluate(() => [savedPosts(), acceptedWork(), recentPlaces()]), [[], [], []]);
+  await p.locator('[data-action=editProfile]').tap();
+  await p.waitForTimeout(400);
+  await tap('Log out');
+  await heading('Log in');
+  await p.fill('#mobileNumber', '9000000001');
+  await tap('Continue');
+  await heading('Hello, Example');
+  await p.locator('[data-action=mine]').waitFor();
+  await p.locator('[data-action=myWork]').waitFor();
+  assert.deepEqual(await p.evaluate(() => [savedPosts()[0].token, acceptedWork()[0].key, recentPlaces()[0].name]),
+    ['owner-key', 'worker-key', 'Test Village']);
+});
+
+test('signing out in another tab clears even a pending employer view', async t => {
+  const { p, tap, heading } = await open(t, { initial: 'registered' });
+  await p.evaluate(() => store.set('mine', [{ id: 'owner02', token: 'owner', day: '2999-01-01' }]));
+  await p.reload();
+  const other = await p.context().newPage();
+  other.setDefaultTimeout(4000);
+  await other.route('**/*', route => new URL(route.request().url()).pathname === '/'
+    ? route.fulfill({ path: join(__dirname, '..', 'public', 'index.html') }) : route.abort());
+  await other.goto('http://localhost/');
+  await other.locator('[data-action=editProfile]').tap();
+  const pending = Promise.withResolvers();
+  await p.route('**/api/mine', pending.resolve);
+  await tap('My posted work');
+  const request = await pending.promise;
+  await other.waitForTimeout(400);
+  await other.locator('[data-action=logout]').tap();
+  await heading('Log in');
+  await request.fulfill({ json: { jobs: [{ id: 'owner02', work: 'farm', contacts: [{ name: 'Private', phone: '9000000002' }] }] } });
+  await p.reload();
+  await heading('Log in');
+  assert.doesNotMatch(await p.locator('main').innerText(), /Example|Private|9000000002/);
+});
 
 test('double tap does not pick a trade; Forward and Change go to the intended steps', async t => {
   const { p, tap, heading } = await open(t);
@@ -89,6 +318,31 @@ test('Back from acceptance keeps the same job when a preceding card disappears',
   await p.goBack();
   await heading('Work near you · 1/2');
   assert.match(await p.locator('[data-action="hearJob"]').innerText(), /Cleaning/);
+});
+
+test('refresh keeps an open job outside the first page and warns if the chosen team no longer fits', async t => {
+  const { p, tap, heading } = await open(t);
+  const job = { id: 'current1', work: 'paint', people: 3, pay: 800, km: 12, lat: 17.48, lon: 78.41, when: 'today' };
+  let list = [job];
+  await p.route('**/api/jobs?*', route => route.fulfill({ json: { jobs: list } }));
+  await p.route('**/api/jobs/current1', route => route.fulfill({ json: { job } }));
+  await tap('Find work');
+  await tap('All work');
+  await p.locator('[data-action="locate"]').tap();
+  await heading('Work near you');
+  await tap('Accept work');
+  await tap('One more');
+  await tap('One more');
+  list = Array.from({ length: 30 }, (_, i) => ({ ...job, work: 'clean', id: `closer${i}`, km: 1 }));
+  job.people = 2;
+  await p.evaluate(() => refreshJobs());
+  await heading('Agreed with the employer?');
+  assert.match(await p.locator('.summary').innerText(), /Painting/);
+  assert.equal(await p.locator('#groupCount').innerText(), '2');
+  await p.locator('#error', { hasText: 'Fewer places are left now' }).waitFor();
+  await p.goBack();
+  await heading('Work near you');
+  assert.match(await p.locator('[data-action="hearPlace"]').innerText(), /12 km/);
 });
 
 test('leaving a pending location request discards its result', async t => {
@@ -148,6 +402,7 @@ test('a worker searches an area, sees their own post marked, looks farther and c
   await tap('Next');
   await heading('Work near you · 2/2');
   await p.getByRole('button', { name: 'Accept work' }).waitFor();
+  assert.equal(await p.locator('[data-action="shareJob"]').evaluate(b => b.scrollWidth <= b.clientWidth + 1), true);
   await p.getByRole('button', { name: /Change place$/ }).tap();
   await heading('Where do you want work?');
   await p.getByRole('button', { name: /^Dilsukhnagar/ }).waitFor();
@@ -208,6 +463,7 @@ test('an employer moves the map pin and posts gardening at the chosen place', as
   await tap('Send');
   await heading('Your work is live');
   assert.equal(posted.work, 'garden');
+  assert.ok(!Object.hasOwn(posted, 'profileKey'));
   assert.equal(posted.lat, 17.4375);
   assert.ok(Math.abs(posted.lon - (78.4482 + 100 * 360 / (256 * 2 ** 14))) < 1e-4, String(posted.lon));
   await p.goBack();
@@ -232,7 +488,7 @@ test('an employer moves the map pin and posts gardening at the chosen place', as
   assert.equal(await p.locator('[data-action="mine"]').count(), 0);
 });
 test('an employer posts several days of work, changes the days on the review and shares it', async t => {
-  const { p, tap, heading } = await open(t);
+  const { p, tap, heading } = await open(t, { initial: 'registered' });
   let posted;
   await p.route('**/api/jobs', route => {
     posted = route.request().postDataJSON();
@@ -264,10 +520,13 @@ test('an employer posts several days of work, changes the days on the review and
   await heading('Is this right?');
   assert.match(await p.locator('[data-action="hearJob"]').innerText(), /4 days/);
   assert.match(await p.locator('[data-action="hearPay"]').innerText(), /total ₹6,400/);
+  assert.match(await p.locator('[data-action="hearPhone"]').innerText(), /app admin/);
+  assert.ok(await p.evaluate(() => prompts().some(([key]) => key === 'consentAdmin')));
   await p.waitForTimeout(700);
   await tap('Send');
   await heading('Your work is live');
   assert.equal(posted.days, 4);
+  assert.equal(posted.profileKey, await p.evaluate(() => profile.key));
   await tap('WhatsApp');
   const message = decodeURIComponent((await p.evaluate(() => window.shared)).replace('https://wa.me/?text=', ''));
   assert.match(message, /^Work available: Painting · 2 people · ₹800 a day · 4 days · Tomorrow /);
@@ -275,14 +534,17 @@ test('an employer posts several days of work, changes the days on the review and
 });
 
 test('a mestri accepts places for a group and chooses again when fewer are left', async t => {
-  const { p, tap, heading } = await open(t);
+  let config;
+  const { p, tap, heading } = await open(t, {
+    setup: page => page.route('**/api/config', route => { config = route; }),
+  });
   const job = { id: 'group1', work: 'build', people: 3, pay: 900, km: 2, when: 'today', days: 2, lat: 17.48, lon: 78.41 };
   await p.route('**/api/jobs?*', route => route.fulfill({ json: { jobs: [job] } }));
   const today = await p.evaluate(() => indiaDay());
   const asked = [];
   await p.route('**/api/jobs/group1/accept', route => {
-    const { places } = route.request().postDataJSON();
-    asked.push(places);
+    const { places, profileKey } = route.request().postDataJSON();
+    asked.push([places, profileKey]);
     if (asked.length === 1) return route.fulfill({ status: 409, json: { error: 'fewer', left: 2 } });
     route.fulfill({ json: { ok: true, day: today, days: 2, places } });
   });
@@ -295,14 +557,20 @@ test('a mestri accepts places for a group and chooses again when fewer are left'
   assert.equal(await p.locator('#groupCount').innerText(), '1');
   for (let i = 0; i < 3; i++) await tap('One more');
   assert.equal(await p.locator('#groupCount').innerText(), '3');
+  await config.fulfill({ json: { push: 'loaded', adminContacts: true } });
+  await p.waitForFunction(() => pushKey === 'loaded');
+  assert.match(await p.locator('.identity').innerText(), /only to this employer/);
+  assert.equal(await p.evaluate(() => prompts()[0][0]), 'share');
   await p.waitForTimeout(700);
   await tap('Share & accept');
   await p.locator('#error', { hasText: 'Fewer places are left now' }).waitFor();
   assert.equal(await p.locator('#groupCount').innerText(), '2');
+  assert.match(await p.locator('.identity').innerText(), /only to this employer/);
+  assert.equal(await p.evaluate(() => prompts()[0][0]), 'share');
   await p.waitForTimeout(700);
   await tap('Share & accept');
   await heading('Your work is confirmed');
-  assert.deepEqual(asked, [3, 2]);
+  assert.deepEqual(asked, [[3, undefined], [2, undefined]], 'old settings cannot register or disclose a local profile');
   assert.match(await p.locator('[data-action="hearReceipt"]').innerText(), /Today · .+ – .+ · 2 days · 2 people/);
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('adda.places')));
   assert.equal(saved.length, 1);
@@ -347,6 +615,27 @@ test('refresh after a lost deletion response drops only the confirmed deleted ke
   await tap('My posted work');
   await heading('My posted work');
   assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('adda.mine')).map(p => p.id)), ['pending1']);
+});
+
+test('older posted jobs stay manageable when saved posts exceed one request', async t => {
+  const { p, tap, heading } = await open(t, {
+    setup: page => page.addInitScript(() => localStorage.setItem('adda.mine', JSON.stringify(
+      Array.from({ length: 51 }, (_, i) => ({ id: `posting${i}`, token: `owner${i}` })),
+    ))),
+  });
+  const day = await p.evaluate(() => indiaDay());
+  const batches = [];
+  await p.route('**/api/mine', route => {
+    const { items } = route.request().postDataJSON();
+    batches.push(items.length);
+    const jobs = items.map(({ id }) => ({ id, day, work: 'garden', pay: 750, people: 1, accepted: 0, when: 'today', status: 'open', calls: 0 }));
+    return route.fulfill({ json: { jobs } });
+  });
+  await tap('My posted work');
+  await heading('My posted work');
+  assert.deepEqual(batches, [50, 1]);
+  await p.locator('[data-id="posting50"][data-action="delete"]').tap();
+  await heading('Delete this post?');
 });
 
 test('an owner must review a new booking before cancelling instead of deleting', async t => {
@@ -641,6 +930,8 @@ test('the start page shares the app and prints a poster with the site QR code', 
   await tap('Poster');
   await heading('Adda poster');
   assert.equal(await p.locator('#poster svg.qr').getAttribute('aria-label'), 'QR code: http://localhost/');
+  await p.locator('#addaName').fill('A'.repeat(60));
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth) <= p.viewportSize().width);
   await p.locator('#addaName').fill('Ameerpet adda');
   assert.equal(await p.locator('#posterAdda').innerText(), 'Ameerpet adda');
   await p.waitForTimeout(400);

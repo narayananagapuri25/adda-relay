@@ -7,17 +7,18 @@ Every screen has pictures, large buttons and optional voice guidance in
 hear the current screen or message, or tap a row with a speaker to hear that
 detail. Tap **Stop audio** to stop. Listening once does not turn on autoplay.
 
-* One local profile, no OTP, no app store, no fees, no ads, no commission.
+* Mobile-number login on the same device. No password, OTP, app store, fees, ads or commission.
 * Works in any phone browser and on a computer. Can be added to the home screen.
 * Free for everyone to use, copy and run (MIT licence).
 
 ## How it works
 
-**First use** — enter your name and Indian mobile number and tap **Save**. This
-saves a profile on this browser or installation, not a server account. Setup
-does not ask for GPS or send your details anywhere. Use either action at any
-time; there is no worker or employer registration. Tap **Edit details** to
-correct a name or number. This does not switch users or change previous jobs.
+**First use** — enter your Indian mobile number and tap **Continue**. If the number
+is new here, enter your name and tap **Save profile**. Registration needs internet,
+not GPS. The screen explains what the [app admin](#private-admin-dashboard) can see.
+Everyone can both find and post work. **My profile** shows your counts and lets
+you edit your name. This does not change contacts already shared on a job.
+To use another number, **Log out** first. Each number has a separate profile here.
 
 **Navigation** — use the arrow or browser Back to return one step. Browser
 Forward revisits a screen without submitting it. The house starts over. You can
@@ -31,8 +32,9 @@ suggested rate or tap the pencil **Enter amount** to enter
 ₹1–₹99,999 in whole rupees. The review screen shows the dates and the total
 (pay × people × days). **Change** returns to work type, **Days** changes only the
 number of days and **Edit pay** changes only the rate. After sending, tap
-**WhatsApp** to share the work. **My posted work** shows how many workers have
-accepted. Tap a shared name to call that person; a name that took several places
+**WhatsApp** to share the work. **My posted work** loads all current posts saved
+on this browser, in batches of 50, and shows how many workers have accepted.
+Tap a shared name to call that person; a name that took several places
 shows how many people are coming. Tap **Refresh** for an update, **WhatsApp** to
 share again, or **Enough people** to stop hiring without cancelling existing bookings.
 
@@ -45,7 +47,7 @@ are offered as one-tap shortcuts. **Change place** on the review, results and
 no-work screens returns to this step.
 
 **Find work** — pick the work picture (or all work) → choose a place. The app
-shows work within 25 km of that place, nearest first, today before tomorrow;
+shows up to 30 results within 25 km of that place, nearest first, today before tomorrow;
 **Look farther** widens it to 50 km. Work you posted from this browser is shown too,
 marked **This is your post**, with **My posted work** instead of Call and Accept. Each card can be read
 aloud. **Call** contacts the employer but does not reserve work. Agree on pay, hours
@@ -126,27 +128,51 @@ loading & moving, cleaning, house help, repair work.
 * **New-work alerts** — on the results or no-work screen, **Tell me about new work
   here** asks the browser for notification permission. When someone posts work within
   25 km of that place, the phone gets a notification in its chosen language, and
-  tapping it opens the job. Alerts are standard web push: no account or app store,
-  and no phone number is linked. The server keeps the browser's push address, the
+  tapping it opens the job. Alerts are standard web push, not linked to a profile
+  or mobile number. The server keeps the browser's push address, the
   language and the place rounded to about 1 km (0.01°). The start screen shows the
   alert place with **Turn off**. Alerts are renewed once a day while the app is used and
   deleted 30 days after the last renewal, when turned off, or when the push service
   reports the browser gone. Each job alerts at most the 40 nearest browsers. On
-  iPhone, web push works only after **Add to Home Screen** (iOS 16.4 or later).
+  logout the app turns off this browser's alerts. On iPhone, web push works only
+  after **Add to Home Screen** (iOS 16.4 or later).
 
 ## Installing and returning
 
 Open the site and choose **Install app** or **Add to Home Screen** in your browser.
-Open the same browser or installation again to see your name, **Find work**,
-**Post work** and your saved jobs. Recognition depends on local storage, not the
-phone hardware, SIM or number. Upgrading from an earlier version preserves job
-keys and receipts and offers the last posting number when you first save a name.
+The same browser or installation stays signed in until you log out. To return,
+enter your mobile number on that installation. It selects a local profile, not
+a server lookup by phone. **This does not verify identity. Anyone using this
+installation who knows your number can sign back in.** Use a trusted, locked
+device. Switching applies to all tabs sharing that storage.
 
-The app remembers the language, name, mobile number, private keys to manage posts,
-and accepted work on this browser or installation. Anyone sharing it can access
-those records. There is no sync or recovery on another phone, in another browser
-profile, or after clearing site data. Some home-screen installations, including
-those on iPhone, use separate storage. Use the same installation for ongoing work.
+Each profile has a private random device key and separate posting keys, receipts
+and recent places. Language is shared. Logout leaves these records on the device.
+A new phone, another browser or cleared site data starts a separate profile,
+even with the same number. No recovery or merging by number is possible. Some
+home-screen installations, including those on iPhone, have separate storage.
+
+Existing local profiles keep working without uploading their names. Choose
+**My profile → Save profile** to register and start counting new activity.
+Saving or logging out preserves the previous posting keys, receipts and recent
+places. No historical job is assigned to a profile by matching its number.
+
+## Job totals
+
+The profile and admin directory use the same totals. Roles are **New** before
+any counted jobs, **Job seeker** for accepted jobs, **Job poster** for posted
+jobs and **Both** for activity on both sides. They never limit what you can do.
+
+* **Posted** includes active and past posts, even if nobody booked. **Accepted**
+  counts jobs, not team members. A withdrawal removes the booking; rebooking
+  counts once. Deleted, cancelled and removed work is excluded on both sides.
+* **Completed** counts a job once for its poster and once for each remaining
+  booking after the last work day ends in India. There must be at least one
+  booking. **Enough people** stops hiring but does not cancel bookings. Paid
+  and Undo do not establish completion. This is not proof of attendance or pay.
+* D1 combines the current records with lifetime totals. Cleanup adds expired
+  counts and deletes the underlying work in one transaction. It does not keep
+  individual job details for history. Counts need an internet connection.
 
 ## Safety and privacy
 
@@ -160,12 +186,15 @@ those on iPhone, use separate storage. Use the same installation for ongoing wor
   OpenStreetMap's Photon geocoder, falling back to Nominatim. Your network address
   is not forwarded. Map images load directly from `tile.openstreetmap.org`.
   The last 3 places you confirm are kept only in this browser.
-* A poster's number is shown only to people who tap **Call** on an open job.
-  While full it is kept private in case a place opens up. It is erased on
+* D1 keeps registered names, numbers, profile key hashes and job totals after
+  logout and job expiry. The signed-in admin can see the directory, not job
+  records. A profile key cannot replace a posting key or booking receipt.
+* Other app users see a poster's number only by tapping **Call** on an open job.
+  While full it is retained in case a place opens up. The job's copy is erased on
   **Enough people**, deletion, cancellation or removal, or on the first submission
   after the first work day. A worker's name and mobile are stored per job
-  only on confirmed acceptance. Only the matching private posting key can retrieve
-  them through **My posted work**, including after the job fills. A withdrawal
+  only on confirmed acceptance. **My posted work** requires the matching private
+  posting key to retrieve them, including after the job fills. A withdrawal
   deletes that worker's contact. Cancelling the whole job clears the work site and
   all its contacts, retaining cancellation receipts until the last day. Never share
   this browser or its keys with anyone who should not have access.
@@ -174,7 +203,7 @@ those on iPhone, use separate storage. Use the same installation for ongoing wor
   still count without a contact. To prevent a delayed retry from undoing a change,
   withdrawals keep a zero-place reservation and deletions keep only the post ID,
   management key hash and expiry in `deleted_posts`. Job and contact access
-  ends when the last work day ends (India time); the next POST deletes expired
+  ends when the last work day ends (India time); the next non-profile POST deletes expired
   jobs, contacts, reservations, deletion records, reports and alerts.
 * Reporting removes the job from your results until you reload the app.
   Posts with 3 reports (each network counts once a day) are hidden for everyone.
@@ -185,13 +214,15 @@ those on iPhone, use separate storage. Use the same installation for ongoing wor
   push services of Chrome/Android, Edge/Windows, Firefox and Apple. Messages contain
   only the work type, people, pay, days, day, distance and job link.
 * Strict Content-Security-Policy, no third-party scripts, fonts, trackers or cookies.
+  After an offline start, the app retries loading help, alert settings and visible
+  profile counts on reconnect.
   Map data © OpenStreetMap contributors (ODbL).
 
 ## Run it for free on Cloudflare
 
 The app uses Cloudflare's free plan, subject to its request and database quotas:
 Pages serves the site, Pages Functions run the small API in [`src/api.js`](src/api.js),
-and D1 stores current jobs, their accepted contacts and alert subscriptions. The
+and D1 stores profiles, totals, current jobs, booked contacts and alerts. The
 push-signing (VAPID) key pair is created on first use and kept in D1's `settings`
 table, so alerts need no secret or extra setup. Deleting that row makes every
 existing alert stop working until the user turns it on again.
@@ -208,6 +239,8 @@ existing alert stop working until the user turns it on again.
    * `HELP_PHONE` — a 10-digit Indian mobile number for the *Call a helper* button.
    * `SALT` (secret) — any long random text, used for the daily network hashes that
      prevent duplicate reports on the same job.
+   * For the [admin directory](#private-admin-dashboard), add both admin settings
+     as **Secret** values in the **Production** environment only.
 6. **Deployments → Retry deployment** so the binding takes effect. The site is live at
    `https://<project>.pages.dev`. Every push to `main` redeploys automatically.
 
@@ -234,12 +267,61 @@ Optional browser regression tests: with Playwright and its Chromium browser
 available, run `node --test tests/navigation.cjs` after building. They load the
 built page with simulated responses, without contacting production, and cover
 navigation, posting multi-day work, group bookings, payment locks and Undo,
-withdrawals, deletion, cancellation notices, shared job links and the poster.
+withdrawals, deletion, cancellation notices, shared job links, the poster,
+offline recovery, registration, logout, account switching and the admin view.
 
 Edit the page in [`src/index.html`](src/index.html) and the service worker in
 [`src/sw.js`](src/sw.js), then run the build. Never edit the generated files in
 `public/` directly: the build fills in the voice-clip list and the CSP hashes for the
 inline script and style.
+
+## Private admin dashboard
+
+`/admin` is a separate, read-only Pages Function in the same project. There is no
+admin link in the ordinary app. Without both a valid
+`ADDA_ADMIN_EMAIL` and an `ADDA_ADMIN_PASSCODE` of at least 16 characters the
+route returns 404. There are no default credentials. Use a unique passphrase or
+a password manager. Set both in Cloudflare **Settings → Variables and secrets**
+as encrypted production secrets and redeploy for changes to take effect.
+
+To try it locally with dummy data, use a fresh PowerShell window in this folder.
+Enter an email as the username and a strong, unique passcode in the private prompt.
+Do not put them in source files, command history or chat.
+
+```powershell
+$admin = Get-Credential -Message 'Choose the admin email and a private passcode (16+ characters)'
+if (!$admin) { throw 'Admin setup cancelled' }
+try {
+  $env:ADDA_ADMIN_EMAIL = $admin.UserName
+  $env:ADDA_ADMIN_PASSCODE = $admin.GetNetworkCredential().Password
+  node tools\dev.mjs --memory --port 8788
+} finally {
+  $env:ADDA_ADMIN_EMAIL = $null
+  $env:ADDA_ADMIN_PASSCODE = $null
+  Remove-Variable admin
+}
+```
+
+With admin settings, the development server listens only on localhost. Open
+<http://localhost:8788/> to post test work, then use a different browser profile
+to book it. Open <http://localhost:8788/admin> and sign in with the same email
+and passcode. This uses **only a local, initially empty database**. Stop with
+Ctrl+C to discard it. Browser-local profiles and receipts are separate; use
+temporary browser profiles for tests.
+
+* One row per registered profile: **Name**, **Role**, **Jobs posted**,
+  **Jobs accepted**, **Jobs completed**, **Mobile number**. The same unverified
+  number can appear for separate devices. See [job totals](#job-totals).
+* No job-level details, pay, location, individual payment marks, private keys or
+  notification information are returned. No dashboard read changes application data.
+* Sign in again to refresh. Sign-out, leaving the page, going offline, ten minutes
+  or midnight in India clears the view. The app stores neither the snapshot nor a
+  session cookie. Do not save the passcode on a shared device.
+
+For online use, keep the settings in server-side secrets, use HTTPS
+and restrict repeated sign-in attempts at the edge. The built-in five-failure
+cooldown lasts up to one minute per network **per running instance**, not across
+the entire hosting service. No further Worker or separate database is needed.
 
 ## Voice prompts
 

@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { timingSafeEqual } from 'node:crypto';
 import { handle, istDay, normalizePhone, encryptPush, MAX_MINE } from '../src/api.js';
+import { handleAdmin } from '../src/admin.js';
 import { LocalD1 } from '../tools/d1-sqlite.mjs';
 
 const NOW = Date.UTC(2026, 5, 10, 2, 0); // 07:30 IST on 10 June 2026
@@ -32,6 +34,182 @@ const job = (extra = {}) => ({
 
 const claim = (extra = {}) => ({
   worker: crypto.randomUUID(), agreed: true, share: true, name: 'లక్ష్మి', phone: '8000000001', ...extra,
+});
+
+async function register(call, name, phone) {
+  const profileKey = crypto.randomUUID();
+  const result = await call('POST', '/api/profile', { key: profileKey, name, phone, consent: true });
+  assert.deepEqual([result.status, result.body], [200, { ok: true }]);
+  return { name, phone, profileKey };
+}
+
+function adminClient(env) {
+  const account = { email: 'owner@example.test', passcode: crypto.randomUUID() };
+  env.ADDA_ADMIN_EMAIL = account.email;
+  env.ADDA_ADMIN_PASSCODE = account.passcode;
+  return (changes = {}, now = NOW, origin = 'https://adda.test') => handleAdmin(new Request('https://adda.test/admin', {
+    method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ ...account, ...changes }),
+  }), env, timingSafeEqual, now);
+}
+
+test('the admin view is off by default and reads no data until the owner signs in', async () => {
+  const { env } = setup();
+  const page = () => handleAdmin(new Request('https://adda.test/admin'), env, timingSafeEqual);
+  assert.equal((await page()).status, 404);
+  const signIn = adminClient(env);
+  const form = await page();
+  assert.equal(form.status, 200);
+  assert.match(form.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.match(form.headers.get('cache-control'), /no-store/);
+  assert.equal((await handleAdmin(new Request('http://adda.test/admin'), env, timingSafeEqual)).status, 403);
+  const html = await form.text();
+  assert.ok(!html.includes(env.ADDA_ADMIN_EMAIL) && !html.includes(env.ADDA_ADMIN_PASSCODE));
+  assert.equal((await signIn({ email: 'different@example.test' })).status, 401);
+  assert.equal((await signIn({ passcode: 'incorrect' })).status, 401);
+  assert.equal((await signIn({}, NOW, 'https://another.test')).status, 403);
+  const empty = await signIn();
+  assert.equal(empty.status, 200);
+  assert.deepEqual(await empty.json(), { validForMs: 600000, users: [] });
+  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE type='table'").first()).n, 0);
+  env.ADDA_ADMIN_PASSCODE = 'too short';
+  assert.equal((await signIn()).status, 404);
+});
+
+test('the admin cooldown is temporary and does not limit work or create login records', async () => {
+  const { env, call } = setup();
+  const signIn = adminClient(env);
+  for (let i = 0; i < 5; i++) assert.equal((await signIn({ passcode: 'incorrect' })).status, 401);
+  assert.equal((await signIn()).status, 429);
+  assert.equal((await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE type='table'").first()).n, 0);
+  assert.equal((await call('POST', '/api/jobs', job())).status, 201);
+  assert.equal((await signIn({}, NOW + 60_000)).status, 200);
+});
+
+test('turning on admin access cannot disclose older contacts or change sharing on a retry', async () => {
+  const { env, call } = setup();
+  const legacy = job({ id: crypto.randomUUID(), token: crypto.randomUUID() });
+  const worker = claim();
+  const accept = data => call('POST', `/api/jobs/${legacy.id}/accept`, data);
+  assert.equal((await call('POST', '/api/jobs', legacy)).status, 201);
+  assert.equal((await accept(worker)).status, 200);
+  env.DB.db.exec(`DROP INDEX jobs_profile; DROP INDEX acceptances_profile;
+    ALTER TABLE jobs DROP COLUMN profile_id; ALTER TABLE acceptances DROP COLUMN profile_id; DROP TABLE profiles`);
+  env.DB = Object.create(env.DB);
+  const signIn = adminClient(env);
+  const beforeUpgrade = await (await signIn()).json();
+  assert.deepEqual(beforeUpgrade.users, []);
+  assert.ok(!(await env.DB.prepare('PRAGMA table_info(jobs)').all()).results.some(c => c.name === 'profile_id'));
+  const config = (await call('GET', '/api/config')).body;
+  assert.ok(!JSON.stringify(config).includes(env.ADDA_ADMIN_EMAIL) && !JSON.stringify(config).includes(env.ADDA_ADMIN_PASSCODE));
+  const poster = await register(call, 'Poster', legacy.phone);
+  const seeker = await register(call, 'Seeker', worker.phone);
+  assert.equal((await call('POST', '/api/jobs', { ...legacy, ...poster })).status, 201);
+  assert.equal((await accept({ ...worker, ...seeker })).status, 200);
+  assert.equal((await accept(claim({ phone: '8000000002' }))).status, 200, 'older client');
+  const data = await (await signIn()).json();
+  assert.deepEqual(data.users, [['Poster', 'New', 0, 0, 0, poster.phone], ['Seeker', 'New', 0, 0, 0, seeker.phone]]);
+  const owner = await call('POST', '/api/mine', { items: [legacy] });
+  assert.equal(owner.body.jobs[0].contacts.length, 2);
+  assert.equal(owner.body.jobs[0].contacts[0].name, worker.name);
+});
+
+test('an unverified number cannot read, rename, reassign or merge another installation’s profile', async () => {
+  const { env, call } = setup();
+  const save = data => call('POST', '/api/profile', data);
+  const { profileKey: key, phone } = await register(call, 'First', job().phone);
+  const update = { key, phone, name: 'First Edited', consent: true };
+  assert.equal((await call('GET', '/api/profile')).status, 405);
+  assert.equal((await save({ phone })).status, 400);
+  assert.equal((await save({ key: crypto.randomUUID() })).status, 404);
+  assert.equal((await save({ ...update, consent: false })).body.error, 'consent');
+  assert.equal((await save({ ...update, phone: '123' })).body.error, 'badphone');
+  assert.equal((await save({ ...update, name: '123' })).body.error, 'badname');
+  assert.equal((await save({ ...update, phone: claim().phone })).status, 409);
+  for (let i = 0; i < 2; i++) assert.equal((await save(update)).status, 200);
+  assert.equal((await call('POST', '/api/jobs', job({ phone: claim().phone, profileKey: key }))).status, 403);
+  const { body: post } = await call('POST', '/api/jobs', job({ profileKey: key }));
+  assert.equal((await call('POST', `/api/jobs/${post.id}/accept`, claim({ profileKey: key }))).status, 403);
+  const other = await register(call, 'Second', '+91 ' + phone);
+  const own = await save({ key });
+  assert.deepEqual(own.body, { role: 'Job poster', posted: 1, accepted: 0, completed: 0 });
+  assert.match(own.headers.get('cache-control'), /no-store/);
+  assert.deepEqual((await save({ key: other.profileKey })).body, { role: 'New', posted: 0, accepted: 0, completed: 0 });
+  assert.deepEqual((await (await adminClient(env)()).json()).users, [
+    ['First Edited', 'Job poster', 1, 0, 0, phone], ['Second', 'New', 0, 0, 0, phone],
+  ]);
+  assert.equal((await env.DB.prepare('SELECT id FROM profiles WHERE id = ?').bind(key).first()), null);
+});
+
+test('directory contains only six profile fields; IST completion counts jobs, not payments or teams, once across cleanup', async () => {
+  const { env, call } = setup();
+  const poster = await register(call, 'Asha', job().phone);
+  const seeker = await register(call, 'Balu', claim().phone);
+  const signIn = adminClient(env);
+  const post = job({ ...poster, days: 3, id: crypto.randomUUID(), token: crypto.randomUUID() });
+  const team = claim({ ...seeker, places: 2 });
+  const path = `/api/jobs/${post.id}/`;
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await call('POST', '/api/jobs', post)).status, 201);
+    assert.equal((await call('POST', path + 'accept', team)).status, 200);
+  }
+  await call('POST', path + 'accept', claim({ phone: '8000000002' }));
+  await call('POST', path + 'close', post);
+  await call('POST', path + 'payment', { worker: team.worker, paid: true, paymentVersion: 0 });
+  const { body: second } = await call('POST', '/api/jobs', job(seeker));
+  await call('POST', `/api/jobs/${second.id}/accept`, claim(poster));
+  await call('POST', '/api/jobs', job(poster)); // no bookings
+  const changes = () => env.DB.db.prepare('SELECT total_changes() AS n').get().n;
+  const before = changes();
+  const response = await signIn();
+  assert.match(response.headers.get('cache-control'), /no-store/);
+  assert.equal(response.headers.get('set-cookie'), null);
+  const people = n => [['Asha', 'Both', 2, 1, n, poster.phone], ['Balu', 'Both', 1, 1, n, seeker.phone]];
+  assert.deepEqual(await response.json(), { validForMs: 600000, users: people(0) });
+  const midnight = Date.UTC(2026, 5, 10, 18, 30);
+  assert.deepEqual(await (await signIn({}, midnight - 1000)).json(), { validForMs: 1000, users: people(0) });
+  assert.deepEqual((await (await signIn({}, midnight)).json()).users, people(1));
+  assert.equal(changes(), before);
+  const purge = now => call('POST', '/api/mine', { items: [] }, { now });
+  await purge(midnight);
+  const end = midnight + 2 * DAY;
+  assert.deepEqual((await (await signIn({}, end - 1)).json()).users, people(1));
+  assert.deepEqual((await (await signIn({}, end)).json()).users, people(2));
+  await Promise.all([purge(end), purge(end)]);
+  assert.equal((await env.DB.prepare('SELECT count(*) AS n FROM jobs').first()).n, 0);
+  assert.deepEqual((await (await signIn({}, end)).json()).users, people(2));
+  assert.deepEqual((await call('POST', '/api/profile', { key: poster.profileKey }, { now: end })).body,
+    { posted: 2, accepted: 1, completed: 2, role: 'Both' });
+});
+
+test('net totals exclude withdrawal, cancelled, deleted and removed work, including after expiry', async () => {
+  const { env, call } = setup();
+  const poster = await register(call, 'One', job().phone);
+  const seeker = await register(call, 'Two', claim().phone);
+  const signIn = adminClient(env);
+  const check = async (posts, accepted) => assert.deepEqual((await (await signIn()).json()).users, [
+    ['One', posts ? 'Job poster' : 'New', posts, 0, 0, poster.phone],
+    ['Two', accepted ? 'Job seeker' : 'New', 0, accepted, 0, seeker.phone],
+  ]);
+  const create = async () => (await call('POST', '/api/jobs', job(poster))).body;
+  const a = await create();
+  const worker = claim(seeker);
+  await call('POST', `/api/jobs/${a.id}/accept`, worker);
+  await check(1, 1);
+  await call('POST', `/api/jobs/${a.id}/withdraw`, worker);
+  await check(1, 0);
+  await call('POST', `/api/jobs/${a.id}/accept`, claim(seeker));
+  await check(1, 1);
+  await call('POST', `/api/jobs/${a.id}/cancel`, { ...a, accepted: 1 });
+  await check(0, 0);
+  const b = await create();
+  await call('POST', `/api/jobs/${b.id}/delete`, b);
+  await check(0, 0);
+  const c = await create();
+  await call('POST', `/api/jobs/${c.id}/accept`, claim(seeker));
+  for (let i = 1; i <= 3; i++) await call('POST', `/api/jobs/${c.id}/report`, {}, { ip: `10.0.0.${i}` });
+  await check(0, 0);
+  await call('POST', '/api/mine', { items: [] }, { now: NOW + DAY });
+  await check(0, 0);
 });
 
 test('a post with a pre-saved management key survives a lost response without posting twice', async () => {
@@ -110,6 +288,19 @@ test('jobs are listed today first, then by distance, and disappear after their d
   const nextDay = NOW + 86400000;
   const after = await call('GET', `/api/jobs?lat=${HYD.lat}&lon=${HYD.lon}`, undefined, { now: nextDay });
   assert.deepEqual(after.body.jobs.map((j) => [j.id, j.when]), [[later.body.id, 'today']]);
+});
+
+test('nearby search ranks the whole area before limiting results and includes the edge of the radius', async () => {
+  const { call, env } = setup();
+  const { body: nearest } = await call('POST', '/api/jobs', job({ lat: 17.48, lon: 78.41 }));
+  const edge = await call('GET', '/api/jobs?lat=17.704826&lon=78.41');
+  assert.deepEqual(edge.body.jobs.map(j => j.id), [nearest.id]);
+  env.DB.db.exec(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i + 1 FROM n WHERE i < 500)
+    INSERT INTO jobs(id, token_hash, work, people, pay, day, end_day, lat, lon, phone, lang, created_at)
+    SELECT 'farther' || i, 'dummy', 'paint', 2, 800, '2026-06-10', '2026-06-10', 17.43, 78.41, '9000000001', 'en', 0 FROM n`);
+  const busy = await call('GET', '/api/jobs?lat=17.48&lon=78.41');
+  assert.equal(busy.body.jobs.length, 30);
+  assert.equal(busy.body.jobs[0].id, nearest.id);
 });
 
 test('calling reveals the number and counts calls until the employer closes the job', async () => {
@@ -637,6 +828,8 @@ test('databases from the previous release gain days and group places without los
     INSERT INTO jobs(id, token_hash, work, people, pay, day, lat, lon, phone, lang, created_at)
       VALUES('oldjob01', '${hash}', 'paint', 2, 800, '2026-06-10', 17.485, 78.414, '9876543210', 'te', 0);
     INSERT INTO acceptances VALUES('oldjob01', 'old-worker');`);
+  const signIn = adminClient(env);
+  assert.deepEqual((await (await signIn()).json()).users, []);
   const near = await call('GET', '/api/jobs?lat=17.49&lon=78.42');
   assert.deepEqual(near.body.jobs.map((j) => [j.id, j.people, j.days]), [['oldjob01', 1, 1]]);
   const row = await env.DB.prepare("SELECT days, end_day FROM jobs WHERE id = 'oldjob01'").first();
@@ -811,8 +1004,12 @@ test('work alerts reach nearby subscribers only, encrypted and signed, and dead 
   assert.equal((await subscribe(poster, 'poster', { lang: 'en' })).status, 200);
   assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM alerts').first()).n, 3);
 
+  // Subscribers inside the bounding box but outside the circle cannot crowd out a nearby alert.
+  env.DB.db.exec(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i + 1 FROM n WHERE i < 1000)
+    INSERT INTO alerts SELECT 'corner' || i, 'https://example.invalid/', '', '', 17.28, 78.22, 'en', '2026-07-10', 0 FROM n`);
   const { body: post } = await call('POST', '/api/jobs', job({ days: 2, quiet: endpoint('poster') }));
   await settle();
+  env.DB.db.exec("DELETE FROM alerts WHERE id LIKE 'corner%'");
   assert.deepEqual(sent.map((s) => s.url), [endpoint('near')]);
   const [{ init }] = sent;
   assert.equal(init.method, 'POST');

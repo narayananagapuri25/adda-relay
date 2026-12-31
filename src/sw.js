@@ -25,7 +25,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  if (request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') ||
+      url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return;
   if (AUDIO.has(url.pathname)) {
     event.respondWith(
       caches.open(SOUNDS).then(async (cache) => {
@@ -80,7 +81,10 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const open = windows.find((client) => new URL(client.url).origin === location.origin);
+      const open = windows.find((client) => {
+        const page = new URL(client.url);
+        return page.origin === location.origin && (page.pathname === '/' || page.pathname === '/index.html');
+      });
       if (!open) return self.clients.openWindow(url);
       try {
         await open.focus();

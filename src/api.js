@@ -20,14 +20,18 @@ const IST_MS = 19800000;
 const PUSH_TTL_S = 21600;
 const PUSH_CONTACT = 'https://github.com/narayananagapuri25/adda-relay';
 const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS profiles(
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL,
+    posted INTEGER NOT NULL DEFAULT 0, accepted INTEGER NOT NULL DEFAULT 0, completed INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS jobs(
     id TEXT PRIMARY KEY, token_hash TEXT NOT NULL, work TEXT NOT NULL, people INTEGER NOT NULL,
     pay INTEGER NOT NULL, day TEXT NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, phone TEXT NOT NULL,
     lang TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, reports INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'open', created_at INTEGER NOT NULL,
-    days INTEGER NOT NULL DEFAULT 1, end_day TEXT NOT NULL DEFAULT '')`,
+    days INTEGER NOT NULL DEFAULT 1, end_day TEXT NOT NULL DEFAULT '', profile_id TEXT)`,
   'CREATE INDEX IF NOT EXISTS jobs_find ON jobs(status, day, lat)',
   'CREATE INDEX IF NOT EXISTS jobs_phone ON jobs(phone, status)',
   'CREATE INDEX IF NOT EXISTS jobs_day ON jobs(day)',
@@ -40,7 +44,8 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS reports(job_id TEXT NOT NULL, who TEXT NOT NULL, PRIMARY KEY(job_id, who))',
   `CREATE TABLE IF NOT EXISTS acceptances(
     job_id TEXT NOT NULL, worker TEXT NOT NULL, places INTEGER NOT NULL DEFAULT 1,
-    paid INTEGER NOT NULL DEFAULT 0, payment_version INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(job_id, worker))`,
+    paid INTEGER NOT NULL DEFAULT 0, payment_version INTEGER NOT NULL DEFAULT 0, profile_id TEXT,
+    PRIMARY KEY(job_id, worker))`,
   // Existing reservations predate contact sharing and must not acquire contact details on retry.
   `CREATE TABLE IF NOT EXISTS acceptance_contacts(
     job_id TEXT NOT NULL, worker TEXT NOT NULL, name TEXT NOT NULL, phone TEXT NOT NULL,
@@ -56,12 +61,18 @@ const SCHEMA = [
 const COLUMNS = [
   ['jobs', 'days', 'INTEGER NOT NULL DEFAULT 1'],
   ['jobs', 'end_day', "TEXT NOT NULL DEFAULT ''"],
+  // A phone number is not proof of ownership. Never backfill these links from old contacts.
+  ['jobs', 'profile_id', 'TEXT'],
+  ['acceptances', 'profile_id', 'TEXT'],
   ['acceptances', 'places', 'INTEGER NOT NULL DEFAULT 1'],
   ['acceptances', 'paid', 'INTEGER NOT NULL DEFAULT 0'],
   ['acceptances', 'payment_version', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 const AFTER_COLUMNS = [
   'CREATE INDEX IF NOT EXISTS jobs_end ON jobs(end_day)',
+  'CREATE INDEX IF NOT EXISTS jobs_status_end ON jobs(status, end_day)',
+  'CREATE INDEX IF NOT EXISTS jobs_profile ON jobs(profile_id) WHERE profile_id IS NOT NULL',
+  'CREATE INDEX IF NOT EXISTS acceptances_profile ON acceptances(profile_id) WHERE profile_id IS NOT NULL',
   "UPDATE jobs SET end_day = day WHERE end_day = ''",
 ];
 const ready = new WeakMap();
@@ -71,7 +82,7 @@ const paymentLocked = 'EXISTS (SELECT 1 FROM acceptances WHERE job_id = jobs.id 
 // 'full' is reversible. 'filled' means the employer stopped hiring or an older release erased the number.
 const activeStates = "('open', 'full', 'filled')";
 
-const WORK_TEXT = {
+export const WORK_TEXT = {
   labour: ['రోజు కూలి పని', 'दिहाड़ी मज़दूरी', 'Daily labour'],
   build: ['నిర్మాణ పని', 'निर्माण में मदद', 'Building helper'],
   mason: ['తాపీ మేస్త్రీ', 'राजमिस्त्री', 'Mason'],
@@ -99,6 +110,7 @@ const json = (body, status = 200) =>
   });
 
 export const istDay = (ms) => new Date(ms + IST_MS).toISOString().slice(0, 10);
+export const untilIstMidnight = (ms) => DAY_MS - (ms + IST_MS) % DAY_MS;
 const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 const whenOf = (day, today) => (day === today ? 'today' : day > today ? 'tomorrow' : 'ongoing');
 const utf8 = (text) => new TextEncoder().encode(text);
@@ -148,30 +160,38 @@ function contactName(value) {
   return name;
 }
 
+export function adminConfigured({ ADDA_ADMIN_EMAIL: email, ADDA_ADMIN_PASSCODE: passcode }) {
+  return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
+    typeof passcode === 'string' && passcode.trim().length >= 16;
+}
+
 const inIndia = (lat, lon) =>
   Number.isFinite(lat) && Number.isFinite(lon) && lat >= 6 && lat <= 37.5 && lon >= 68 && lon <= 97.5;
 
-function distanceKm(lat1, lon1, lat2, lon2) {
-  const rad = Math.PI / 180;
-  const a =
-    Math.sin(((lat2 - lat1) * rad) / 2) ** 2 +
-    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(a));
-}
+const EARTH_KM = 6371;
+// Apply the exact distance filter and ordering before limiting jobs or alerts.
+const distanceSql = `${2 * EARTH_KM} * asin(sqrt(
+  pow(sin(radians(lat - ?) / 2), 2) + cos(radians(?)) * cos(radians(lat)) * pow(sin(radians(lon - ?) / 2), 2)))`;
 
 function box(lat, lon, km) {
-  const dLat = km / 111.2;
-  const dLon = km / (111.2 * Math.cos((lat * Math.PI) / 180));
+  const rad = Math.PI / 180;
+  const dLat = km / EARTH_KM / rad;
+  const dLon = Math.asin(Math.sin(km / EARTH_KM) / Math.cos(lat * rad)) / rad;
   return [lat - dLat, lat + dLat, lon - dLon, lon + dLon];
 }
 
-async function migrate(db) {
-  await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+export async function tableColumns(db) {
   const have = {};
   for (const table of new Set(COLUMNS.map(([t]) => t))) {
     const { results } = await db.prepare(`PRAGMA table_info(${table})`).all();
     have[table] = new Set(results.map((column) => column.name));
   }
+  return have;
+}
+
+async function migrate(db) {
+  await db.batch(SCHEMA.map((sql) => db.prepare(sql)));
+  const have = await tableColumns(db);
   for (const [table, column, type] of COLUMNS) {
     if (have[table].has(column)) continue;
     try {
@@ -206,14 +226,76 @@ async function readBody(request, max = MAX_BODY) {
   throw new Problem(400, 'bad');
 }
 
-async function visitor(request, env, today) {
+export async function visitor(request, env, today) {
   const ip = request.headers.get('cf-connecting-ip') || 'local';
   return sha256(`${env.SALT || 'adda-relay'}|${today}|${ip}`);
+}
+
+// Each side counts the job once, regardless of team size or payments. Use the same
+// calculation for live reads and for folding expired work into lifetime totals.
+function jobTotals(filter) {
+  return `SELECT profile_id, SUM(post) AS posted, SUM(booking) AS accepted,
+      SUM(CASE WHEN end_day < ? THEN booked ELSE 0 END) AS completed
+    FROM (
+      SELECT j.profile_id, j.end_day, 1 AS post, 0 AS booking,
+             EXISTS (SELECT 1 FROM acceptances WHERE job_id = j.id AND places > 0) AS booked
+      FROM jobs j WHERE j.profile_id IS NOT NULL AND j.status IN ${activeStates}
+      UNION ALL
+      SELECT a.profile_id, j.end_day, 0, 1, 1 FROM acceptances a JOIN jobs j ON j.id = a.job_id
+      WHERE a.profile_id IS NOT NULL AND a.places > 0 AND j.status IN ${activeStates}
+    ) ${filter} GROUP BY profile_id`;
+}
+
+export async function profileTotals(db, today, id) {
+  const single = id !== undefined;
+  const query = db.prepare(`SELECT ${single ? '' : 'p.name, p.phone,'}
+      p.posted + COALESCE(t.posted, 0) AS posted, p.accepted + COALESCE(t.accepted, 0) AS accepted,
+      p.completed + COALESCE(t.completed, 0) AS completed
+    FROM profiles p LEFT JOIN (${jobTotals(single ? 'WHERE profile_id = ?' : '')}) t ON t.profile_id = p.id
+    ${single ? 'WHERE p.id = ?' : 'ORDER BY p.name COLLATE NOCASE, p.phone'}`);
+  const { results } = await (single ? query.bind(today, id, id) : query.bind(today)).all();
+  return results.map(row => ({
+    ...row, role: row.posted ? (row.accepted ? 'Both' : 'Job poster') : (row.accepted ? 'Job seeker' : 'New'),
+  }));
+}
+
+function profileId(key) {
+  if (typeof key !== 'string' || !uuid.test(key)) throw new Problem(400, 'bad');
+  return sha256(`profile|${key}`);
+}
+
+async function profileRequest(db, request, today) {
+  const body = await readBody(request);
+  const id = await profileId(body.key);
+  if (body.name !== undefined || body.phone !== undefined || body.consent !== undefined) {
+    if (body.consent !== true) throw new Problem(400, 'consent');
+    const phone = normalizePhone(body.phone);
+    if (!phone) throw new Problem(400, 'badphone');
+    const saved = await db.prepare(`INSERT INTO profiles(id, name, phone) VALUES (?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET name = excluded.name WHERE phone = excluded.phone RETURNING id`)
+      .bind(id, contactName(body.name), phone).first();
+    if (!saved) throw new Problem(409, 'badphone');
+    return json({ ok: true });
+  }
+  const [summary] = await profileTotals(db, today, id);
+  if (!summary) throw new Problem(404, 'notfound');
+  return json(summary);
+}
+
+async function jobProfile(db, key, phone) {
+  if (key === undefined) return null; // Existing clients still have independent job keys.
+  const id = await profileId(key);
+  const known = await db.prepare('SELECT id FROM profiles WHERE id = ? AND phone = ?').bind(id, phone).first();
+  if (!known) throw new Problem(403, 'notfound');
+  return id;
 }
 
 function cleanup(db, today) {
   const ended = 'SELECT id FROM jobs WHERE end_day < ?';
   return db.batch([
+    db.prepare(`UPDATE profiles SET posted = profiles.posted + t.posted,
+        accepted = profiles.accepted + t.accepted, completed = profiles.completed + t.completed
+      FROM (${jobTotals('WHERE end_day < ?')}) t WHERE profiles.id = t.profile_id`).bind(today, today),
     db.prepare(`DELETE FROM reports WHERE job_id IN (${ended})`).bind(today),
     db.prepare(`DELETE FROM acceptance_contacts WHERE job_id IN (${ended})`).bind(today),
     db.prepare(`DELETE FROM acceptances WHERE job_id IN (${ended})`).bind(today),
@@ -236,18 +318,15 @@ async function listJobs(db, url, today, tomorrow) {
   if (!RADII_KM.includes(radius)) throw new Problem(400, 'bad');
   const { results } = await db
     .prepare(
-      `SELECT id, work, people - ${acceptedCount} AS people, pay, days, day, lat, lon FROM jobs
-       WHERE status = 'open' AND day IN (?, ?) AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?
-       AND (? = '' OR work = ?) LIMIT 500`,
+      `SELECT * FROM (
+         SELECT id, work, people - ${acceptedCount} AS people, pay, days, day, lat, lon, ${distanceSql} AS km FROM jobs
+         WHERE status = 'open' AND day IN (?, ?) AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?
+         AND (? = '' OR work = ?)
+       ) WHERE people > 0 AND km <= ? ORDER BY day, km LIMIT ?`,
     )
-    .bind(today, tomorrow, ...box(lat, lon, radius), work, work)
+    .bind(lat, lat, lon, today, tomorrow, ...box(lat, lon, radius), work, work, radius, MAX_RESULTS)
     .all();
-  const jobs = results
-    .map((job) => ({ ...job, when: whenOf(job.day, today), km: distanceKm(lat, lon, job.lat, job.lon) }))
-    .filter((job) => job.km <= radius && job.people > 0)
-    .sort((a, b) => a.day.localeCompare(b.day) || a.km - b.km)
-    .slice(0, MAX_RESULTS)
-    .map(({ day, km, ...job }) => ({ ...job, km: Math.round(km * 10) / 10 }));
+  const jobs = results.map(({ day, km, ...job }) => ({ ...job, when: whenOf(day, today), km: Math.round(km * 10) / 10 }));
   return json({ jobs });
 }
 
@@ -378,7 +457,8 @@ async function findPlace(env, url) {
   });
 }
 
-async function postJob(db, request, today, tomorrow, now, waitUntil) {
+async function postJob(env, request, today, tomorrow, now, waitUntil) {
+  const db = env.DB;
   const body = await readBody(request);
   const lat = Number(body.lat);
   const lon = Number(body.lon);
@@ -392,13 +472,13 @@ async function postJob(db, request, today, tomorrow, now, waitUntil) {
   if (!inIndia(lat, lon)) throw new Problem(400, 'where');
   if (!phone) throw new Problem(400, 'badphone');
   // New clients save these two independent random values before sending. Older clients get a server-issued pair.
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   if (body.id !== undefined || body.token !== undefined) {
     if (typeof body.id !== 'string' || typeof body.token !== 'string' ||
         !uuid.test(body.id) || !uuid.test(body.token) || body.id === body.token) throw new Problem(400, 'bad');
   }
   const id = body.id ?? randomId(9);
   const token = body.token ?? randomId(18);
+  const profile = await jobProfile(db, body.profileKey, phone);
   const hash = await sha256(token);
   const day = body.when === 'today' ? today : tomorrow;
   const job = {
@@ -407,11 +487,12 @@ async function postJob(db, request, today, tomorrow, now, waitUntil) {
   };
   const created = await db
     .prepare(
-      `INSERT INTO jobs(id, token_hash, work, people, pay, day, days, end_day, lat, lon, phone, lang, created_at)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM deleted_posts WHERE id = ?)
+      `INSERT INTO jobs(id, token_hash, work, people, pay, day, days, end_day, lat, lon, phone, lang, created_at, profile_id)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM deleted_posts WHERE id = ?)
        ON CONFLICT(id) DO NOTHING`,
     )
-    .bind(id, hash, job.work, job.people, job.pay, day, days, addDays(day, days - 1), job.lat, job.lon, phone, body.lang, now, id)
+    .bind(id, hash, job.work, job.people, job.pay, day, days, addDays(day, days - 1), job.lat, job.lon, phone,
+      body.lang, now, profile, id)
     .run();
   if (!created.meta.changes) {
     const same = await db.prepare(`SELECT id FROM jobs WHERE id = ? AND token_hash = ? AND status IN ${activeStates}`).bind(id, hash).first();
@@ -436,7 +517,8 @@ function reservationKey(id, worker) {
   return sha256(`${id}|${worker}`);
 }
 
-async function acceptJob(db, request, id, today) {
+async function acceptJob(env, request, id, today) {
+  const db = env.DB;
   const body = await readBody(request);
   if (body.agreed !== true || body.share !== true) throw new Problem(400, 'consent');
   const key = await reservationKey(id, body.worker);
@@ -445,6 +527,7 @@ async function acceptJob(db, request, id, today) {
   const places = body.places ?? 1;
   if (!phone) throw new Problem(400, 'badphone');
   if (!Number.isInteger(places) || places < 1 || places > PEOPLE.at(-1)) throw new Problem(400, 'bad');
+  const profile = await jobProfile(db, body.profileKey, phone);
 
   // Only a new reservation that fits the places left may record a contact. D1 commits these statements together.
   const [, , , receipt] = await db.batch([
@@ -455,9 +538,9 @@ async function acceptJob(db, request, id, today) {
        AND NOT EXISTS (SELECT 1 FROM acceptances WHERE job_id = jobs.id AND worker = ?)`,
     ).bind(key, name, phone, id, today, phone, places, key),
     db.prepare(
-      `INSERT OR IGNORE INTO acceptances(job_id, worker, places)
-       SELECT job_id, worker, ? FROM acceptance_contacts WHERE job_id = ? AND worker = ?`,
-    ).bind(places, id, key),
+      `INSERT OR IGNORE INTO acceptances(job_id, worker, places, profile_id)
+       SELECT job_id, worker, ?, ? FROM acceptance_contacts WHERE job_id = ? AND worker = ?`,
+    ).bind(places, profile, id, key),
     db.prepare(
       `UPDATE jobs SET status = 'full'
        WHERE id = ? AND status = 'open' AND ${acceptedCount} >= people`,
@@ -774,7 +857,7 @@ function rupees(n) {
 function alertMessage(job, subscriber, today) {
   const l = Math.max(0, LANGS.indexOf(subscriber.lang));
   const pick = (...words) => words[l];
-  const km = distanceKm(subscriber.lat, subscriber.lon, job.lat, job.lon);
+  const { km } = subscriber;
   const n = job.people;
   const parts = [
     WORK_TEXT[job.work][l],
@@ -790,18 +873,15 @@ function alertMessage(job, subscriber, today) {
 async function notifyNearby(db, job, today, quiet) {
   try {
     const skip = typeof quiet === 'string' && quiet ? await sha256(pushEndpoint(quiet) || quiet) : '';
-    const { results } = await db
+    const { results: near } = await db
       .prepare(
-        `SELECT id, endpoint, p256dh, auth, lat, lon, lang FROM alerts
-         WHERE until >= ? AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? AND id <> ? LIMIT 1000`,
+        `SELECT * FROM (
+           SELECT id, endpoint, p256dh, auth, lang, ${distanceSql} AS km FROM alerts
+           WHERE until >= ? AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? AND id <> ?
+         ) WHERE km <= ? ORDER BY km LIMIT ?`,
       )
-      .bind(today, ...box(job.lat, job.lon, ALERT_KM), skip)
+      .bind(job.lat, job.lat, job.lon, today, ...box(job.lat, job.lon, ALERT_KM), skip, ALERT_KM, MAX_ALERTS_PER_JOB)
       .all();
-    const near = results
-      .map((sub) => ({ ...sub, km: distanceKm(job.lat, job.lon, sub.lat, sub.lon) }))
-      .filter((sub) => sub.km <= ALERT_KM)
-      .sort((a, b) => a.km - b.km)
-      .slice(0, MAX_ALERTS_PER_JOB);
     if (!near.length) return 0;
     const keys = await vapid(db);
     const gone = [];
@@ -865,11 +945,13 @@ export async function handle(request, env, now = Date.now(), waitUntil = () => {
     if (request.method === 'POST') {
       const origin = request.headers.get('origin');
       if (origin && origin !== url.origin) throw new Problem(403, 'origin');
+      if (path === '/api/profile') return await profileRequest(db, request, today);
       await cleanup(db, today);
     }
+    if (path === '/api/profile') throw new Problem(405, 'method');
     if (path === '/api/jobs') {
       if (request.method === 'GET') return await listJobs(db, url, today, tomorrow);
-      if (request.method === 'POST') return await postJob(db, request, today, tomorrow, now, waitUntil);
+      if (request.method === 'POST') return await postJob(env, request, today, tomorrow, now, waitUntil);
       throw new Problem(405, 'method');
     }
     if (path === '/api/mine') {
@@ -890,7 +972,7 @@ export async function handle(request, env, now = Date.now(), waitUntil = () => {
       if (request.method !== 'POST') throw new Problem(405, 'method');
       const [, id, action] = match;
       if (action === 'call') return await callJob(db, id, today);
-      if (action === 'accept') return await acceptJob(db, request, id, today);
+      if (action === 'accept') return await acceptJob(env, request, id, today);
       if (action === 'receipt' || action === 'payment') return await workerReceipt(db, request, id, today, action);
       if (action === 'withdraw') return await withdraw(db, request, id, today);
       if (action === 'report') return await reportJob(db, request, env, id, today);

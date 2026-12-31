@@ -1,10 +1,12 @@
 // Local server: serves public/ like Cloudflare Pages (including _headers) and runs the API on node:sqlite.
 // Usage: node tools/dev.mjs [--port 8788] [--db .dev.sqlite | --memory]
 import { createServer } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handle } from '../src/api.js';
+import { adminConfigured, handle } from '../src/api.js';
+import { handleAdmin } from '../src/admin.js';
 import { LocalD1 } from './d1-sqlite.mjs';
 
 const root = resolve(fileURLToPath(new URL('../public', import.meta.url)));
@@ -14,7 +16,12 @@ const option = (name, fallback) => {
 };
 const port = Number(option('--port', process.env.PORT || 8788));
 const db = new LocalD1(process.argv.includes('--memory') ? ':memory:' : option('--db', '.dev.sqlite'));
-const env = { DB: db, HELP_PHONE: process.env.HELP_PHONE || '', SALT: 'dev' };
+const { ADDA_ADMIN_EMAIL, ADDA_ADMIN_PASSCODE } = process.env;
+const env = { DB: db, HELP_PHONE: process.env.HELP_PHONE || '', SALT: 'dev', ADDA_ADMIN_EMAIL, ADDA_ADMIN_PASSCODE };
+const localOnly = Boolean(ADDA_ADMIN_EMAIL || ADDA_ADMIN_PASSCODE);
+if (localOnly && !adminConfigured(env)) {
+  console.warn('Admin disabled: set a valid ADDA_ADMIN_EMAIL and an ADDA_ADMIN_PASSCODE of at least 16 characters.');
+}
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -45,13 +52,15 @@ async function pagesHeaders() {
 createServer(async (req, res) => {
   try {
     const url = new URL(req.url, `http://localhost:${port}`);
-    if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+    const isAdmin = url.pathname === '/admin' || url.pathname === '/admin/';
+    if (isAdmin || url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const headers = new Headers(req.headers);
-      if (!headers.has('cf-connecting-ip')) headers.set('cf-connecting-ip', req.socket.remoteAddress);
+      if (isAdmin || !headers.has('cf-connecting-ip')) headers.set('cf-connecting-ip', req.socket.remoteAddress);
       const body = ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks);
-      const response = await handle(new Request(url, { method: req.method, headers, body }), env);
+      const request = new Request(url, { method: req.method, headers, body });
+      const response = isAdmin ? await handleAdmin(request, env, timingSafeEqual) : await handle(request, env);
       res.writeHead(response.status, Object.fromEntries(response.headers));
       res.end(Buffer.from(await response.arrayBuffer()));
       return;
@@ -75,4 +84,5 @@ createServer(async (req, res) => {
     console.error(error);
     res.writeHead(500).end();
   }
-}).listen(port, () => console.log(`Adda Relay running at http://localhost:${port}`));
+}).listen(port, localOnly ? 'localhost' : undefined,
+  () => console.log(`Adda Relay running at http://localhost:${port}`));
